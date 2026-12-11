@@ -17,5 +17,8 @@
   "devDependencies": {
     "@codevisor/vitest-config": "workspace:*",
     "vitest": "4.1.6"
+  },
+  "dependencies": {
+    "koffi": "3.5.0"
   }
 }

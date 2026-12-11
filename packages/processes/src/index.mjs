@@ -43,6 +43,18 @@ export function parseProcessTable(output) {
 /** @param {{includeCommand?: boolean}} [options]
  * @returns {Promise<ProcessTableEntry[]>} */
 export async function readProcessTable({ includeCommand = true } = {}) {
+  if (process.platform === "win32") return readWindowsTable(includeCommand)
+  return readPsTable(includeCommand)
+}
+
+/** @param {boolean} includeCommand @returns {Promise<ProcessTableEntry[]>} */
+async function readWindowsTable(includeCommand) {
+  const { readWindowsProcessTable } = await import("./windows-process-table.mjs")
+  return readWindowsProcessTable(includeCommand)
+}
+
+/** @param {boolean} includeCommand @returns {Promise<ProcessTableEntry[]>} */
+async function readPsTable(includeCommand) {
   const fields = `pid=,ppid=,pgid=,lstart=,stat=${includeCommand ? ",command=" : ""}`
   const { stdout } = await exec("ps", ["-axo", fields], {
     env: { ...process.env, LC_ALL: "C" },

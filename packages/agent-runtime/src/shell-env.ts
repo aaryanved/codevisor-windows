@@ -2,17 +2,21 @@ import { execFile } from "node:child_process"
 import { accessSync, constants, readdirSync } from "node:fs"
 import { homedir as osHomedir, userInfo } from "node:os"
 
+import { resolveWindowsShellEnv } from "./windows-shell-env.js"
+
+export type ShellRunner = (
+  shell: string,
+  args: ReadonlyArray<string>,
+  timeoutMs: number,
+  env: NodeJS.ProcessEnv,
+  cwd?: string
+) => Promise<string>
+
 export interface ShellEnvOptions {
   readonly base?: NodeJS.ProcessEnv
   readonly platform?: NodeJS.Platform
   readonly homedir?: string
-  readonly runShell?: (
-    shell: string,
-    args: ReadonlyArray<string>,
-    timeoutMs: number,
-    env: NodeJS.ProcessEnv,
-    cwd?: string
-  ) => Promise<string>
+  readonly runShell?: ShellRunner
   readonly timeoutMs?: number
   readonly cwd?: string
   readonly userShell?: () => string | undefined
@@ -93,13 +97,18 @@ export const runShellCommand = (
   cwd?: string
 ): Promise<string> =>
   new Promise<string>((resolve, reject) => {
-    execFile(shell, [...args], { cwd, env, timeout: timeoutMs }, (error, stdout) => {
-      if (error === null) {
-        resolve(stdout)
-      } else {
-        reject(error)
+    execFile(
+      shell,
+      [...args],
+      { cwd, env, timeout: timeoutMs, windowsHide: true },
+      (error, stdout) => {
+        if (error === null) {
+          resolve(stdout)
+        } else {
+          reject(error)
+        }
       }
-    })
+    )
   })
 
 const pathFromEnvOutput = (output: string): string | undefined => {
@@ -148,13 +157,13 @@ export const resolveShellEnv = async (
 ): Promise<NodeJS.ProcessEnv> => {
   const base = options.base ?? process.env
   const platform = options.platform ?? process.platform
+  const runShell = options.runShell ?? runShellCommand
+  const timeoutMs = options.timeoutMs ?? 5000
   if (platform === "win32") {
-    return base
+    return resolveWindowsShellEnv(base, runShell, timeoutMs)
   }
   const home = base.HOME || options.homedir || osHomedir() || userInfo().homedir
   const env = { ...base, HOME: home }
-  const runShell = options.runShell ?? runShellCommand
-  const timeoutMs = options.timeoutMs ?? 5000
   const shell = chooseShell(
     base,
     platform,

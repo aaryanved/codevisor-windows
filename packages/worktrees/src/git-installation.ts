@@ -1,6 +1,6 @@
 import { execFileSync, type ExecFileSyncOptionsWithStringEncoding } from "node:child_process"
 import { accessSync, constants, realpathSync } from "node:fs"
-import { join } from "node:path"
+import { posix, win32 } from "node:path"
 
 export type GitInstallation =
   | { readonly state: "ready"; readonly path: string }
@@ -28,7 +28,19 @@ export const hasAppleDeveloperTool = (
   const developer = host.developerDirectory()
   if (developer === undefined) return false
 
-  return host.isExecutable(join(developer, "usr", "bin", tool))
+  return host.isExecutable(posix.join(developer, "usr", "bin", tool))
+}
+
+export const searchPath = (
+  env: NodeJS.ProcessEnv,
+  platform: NodeJS.Platform = process.platform
+): string | undefined => {
+  if (platform !== "win32") return env.PATH
+
+  const name = Object.keys(env)
+    .toSorted()
+    .find((key) => key.toUpperCase() === "PATH")
+  return name === undefined ? undefined : env[name]
 }
 
 export const systemGitHost: GitHost = {
@@ -68,12 +80,19 @@ const xcodeSelectOptions: ExecFileSyncOptionsWithStringEncoding = {
   timeout: 5_000
 }
 
-const gitCandidates = (env: NodeJS.ProcessEnv, host: GitHost): ReadonlyArray<string> =>
-  (env.PATH ?? "")
-    .split(":")
+const gitCandidates = (env: NodeJS.ProcessEnv, host: GitHost): ReadonlyArray<string> => {
+  const paths = pathsOn(host.platform)
+  return (searchPath(env, host.platform) ?? "")
+    .split(paths.delimiter)
     .filter((directory) => directory.length > 0)
-    .map((directory) => join(directory, "git"))
+    .map((directory) => paths.join(directory, gitFileName(host.platform)))
     .filter(host.isExecutable)
+}
+
+const pathsOn = (platform: NodeJS.Platform): typeof posix => (platform === "win32" ? win32 : posix)
+
+const gitFileName = (platform: NodeJS.Platform): string =>
+  platform === "win32" ? "git.exe" : "git"
 
 const isRealGit = (candidate: string, host: GitHost): boolean =>
   !isAppleStub(candidate, host) || hasAppleDeveloperTool("git", host)

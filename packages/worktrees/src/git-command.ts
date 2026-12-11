@@ -1,5 +1,5 @@
 import { GitError } from "./git-errors.js"
-import { locateGit, type GitInstallation } from "./git-installation.js"
+import { locateGit, searchPath, type GitInstallation } from "./git-installation.js"
 
 export const gitMissingMessage = "Git isn't installed on this machine"
 
@@ -28,7 +28,7 @@ export const gitInstallation = async (): Promise<GitInstallation> => {
 }
 
 export const gitInstallationFor = (env?: NodeJS.ProcessEnv): GitInstallation =>
-  installationOn(env?.PATH === undefined ? machineEnvironmentNow() : env)
+  installationOn(bringsPath(env) ? env : machineEnvironmentNow())
 
 export const gitExecutable = (env?: NodeJS.ProcessEnv): string => {
   const installation = gitInstallationFor(env)
@@ -37,10 +37,13 @@ export const gitExecutable = (env?: NodeJS.ProcessEnv): string => {
   return installation.path
 }
 
+const bringsPath = (env: NodeJS.ProcessEnv | undefined): env is NodeJS.ProcessEnv =>
+  env !== undefined && searchPath(env) !== undefined
+
 const machineEnvironmentNow = (): NodeJS.ProcessEnv => latestEnvironment ?? process.env
 
 const installationOn = (env: NodeJS.ProcessEnv): GitInstallation => {
-  const path = env.PATH ?? ""
+  const path = searchPath(env) ?? ""
   return found.get(path) ?? remember(path, locateGit(env))
 }
 

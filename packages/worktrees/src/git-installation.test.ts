@@ -80,6 +80,30 @@ describe("locating Git", () => {
     })
   })
 
+  it("finds git.exe on a Windows Path of drive-letter directories", () => {
+    const gitForWindows = "C:\\Program Files\\Git\\cmd\\git.exe"
+    const windows = hostOf({ platform: "win32", executables: [gitForWindows] })
+
+    expect(
+      locateGit({ Path: "C:\\Windows\\system32;C:\\Program Files\\Git\\cmd" }, windows)
+    ).toEqual({ state: "ready", path: gitForWindows })
+  })
+
+  it("reads the Windows PATH that a spawned process would get when two spellings are set", () => {
+    const gitForWindows = "C:\\Program Files\\Git\\cmd\\git.exe"
+    const windows = hostOf({ platform: "win32", executables: [gitForWindows] })
+
+    expect(
+      locateGit({ Path: "C:\\Windows\\system32", PATH: "C:\\Program Files\\Git\\cmd" }, windows)
+    ).toEqual({ state: "ready", path: gitForWindows })
+  })
+
+  it("reads only PATH off Windows, where variable names are case-sensitive", () => {
+    const linux = hostOf({ platform: "linux", executables: ["/usr/bin/git"] })
+
+    expect(locateGit({ Path: "/usr/bin" }, linux)).toEqual({ state: "missing" })
+  })
+
   it("reports Git missing when the PATH has none", () => {
     expect(locateGit({}, hostOf({ platform: "linux", executables: [] }))).toEqual({
       state: "missing"

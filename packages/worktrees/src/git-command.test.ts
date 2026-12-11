@@ -19,7 +19,7 @@ const missing: GitInstallation = { state: "missing" }
 const binDirectory = (): string => testTempDir(join(tmpdir(), "codevisor-git-command-"))
 
 const installGit = (bin: string): string => {
-  const git = join(bin, "git")
+  const git = join(bin, process.platform === "win32" ? "git.exe" : "git")
   writeFileSync(git, "#!/bin/sh\n")
   chmodSync(git, 0o755)
   return git

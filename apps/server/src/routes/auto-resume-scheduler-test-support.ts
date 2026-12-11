@@ -1,4 +1,4 @@
-import { mkdtempSync } from "node:fs"
+import { mkdtempSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
@@ -7,7 +7,7 @@ import { makeDatabase, type CodevisorDatabaseService } from "@codevisor/db"
 import { onTestFinished, vi } from "vitest"
 
 import { appendAndPublish, makeEventFanout, type EventFanout } from "../server-context.js"
-import { run, tempDirs } from "../test-support.js"
+import { run } from "../test-support.js"
 import { makeAutoResumeScheduler, type AutoResumeScheduler } from "./auto-resume-scheduler.js"
 
 export const start = new Date("2026-10-20T12:00:00.000Z")
@@ -62,7 +62,7 @@ export const openDatabase = async (filename: string) => {
 
 export const newDatabaseFile = (): string => {
   const dir = mkdtempSync(join(tmpdir(), "codevisor-auto-resume-"))
-  tempDirs.push(dir)
+  onTestFinished(() => rmSync(dir, { force: true, recursive: true }))
   return join(dir, "codevisor.sqlite")
 }
 

@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync } from "node:fs"
+import { existsSync, mkdtempSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
@@ -15,7 +15,6 @@ import { describe, expect, it, onTestFinished, vi } from "vitest"
 
 import { sweepArchives, type ArchiveRetentionDeps } from "./archive-retention.js"
 import { ARCHIVE_RETENTION_SETTING_KEY } from "./infra/archive-retention-policy.js"
-import { tempDirs } from "./test-support-resources.js"
 
 const run = <A, E>(effect: Effect.Effect<A, E>): Promise<A> => Effect.runPromise(effect)
 
@@ -27,7 +26,7 @@ const daysAfterArchive = (days: number): number => archivedOn + days * dayMs
 
 const temporaryDirectory = (): string => {
   const directory = mkdtempSync(join(tmpdir(), "codevisor-archive-retention-"))
-  tempDirs.push(directory)
+  onTestFinished(() => rmSync(directory, { force: true, recursive: true }))
   return directory
 }
 

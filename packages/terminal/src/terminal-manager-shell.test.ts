@@ -17,6 +17,17 @@ const savedProgram = {
 }
 const onLinux = { env: { SHELL: "/bin/sh" }, platform: "linux", userId: USER_ID } as const
 
+const windowsSystem = {
+  SystemRoot: "C:\\Windows",
+  ComSpec: "C:\\Windows\\system32\\cmd.exe",
+  Path: "C:\\Windows\\system32"
+}
+const powerShell7 = "C:\\Program Files\\PowerShell\\7\\pwsh.exe"
+const windowsPowerShell = "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe"
+const toolsPowerShell7 = "D:\\Tools\\PowerShell\\pwsh.exe"
+const gitBash = "C:\\Program Files\\Git\\bin\\bash.exe"
+const nothingInstalled: ReadonlyArray<string> = []
+
 const restoredWhileWaiting = async () => {
   const before = makeTerminalManager({ ...onLinux, spawner: makeSpawner() })
   await run(before.createTerminal(terminal("kept")))
@@ -169,6 +180,7 @@ describe("@codevisor/terminal terminal manager shell resolution", () => {
     const spawner = makeSpawner()
     const manager = makeTerminalManager({
       env: { SHELL: "/bin/zsh" },
+      platform: "linux",
       executableExists: () => true,
       userShell: () => "/bin/bash",
       spawner
@@ -190,6 +202,7 @@ describe("@codevisor/terminal terminal manager shell resolution", () => {
     const spawner = makeSpawner()
     const manager = makeTerminalManager({
       env: {},
+      platform: "linux",
       executableExists: (path) => path === "/usr/bin/fish",
       userShell: () => "/usr/bin/fish",
       spawner
@@ -211,6 +224,7 @@ describe("@codevisor/terminal terminal manager shell resolution", () => {
     const spawner = makeSpawner()
     const manager = makeTerminalManager({
       env: { SHELL: "/missing/env-shell" },
+      platform: "linux",
       executableExists: () => false,
       userShell: () => "/missing/passwd-shell",
       spawner
@@ -232,6 +246,7 @@ describe("@codevisor/terminal terminal manager shell resolution", () => {
     const spawner = makeSpawner()
     const manager = makeTerminalManager({
       env: { SHELL: "/codevisor-test/missing-shell" },
+      platform: "linux",
       userShell: () => undefined,
       spawner
     })
@@ -246,5 +261,80 @@ describe("@codevisor/terminal terminal manager shell resolution", () => {
     )
 
     expect(spawner.requests[0]?.shell).toBe("/bin/sh")
+  })
+
+  it.each([
+    [
+      "PowerShell 7 from the PATH before Program Files",
+      {
+        ...windowsSystem,
+        SHELL: "/usr/bin/bash",
+        Path: "C:\\Windows\\system32;D:\\Tools\\PowerShell"
+      },
+      [toolsPowerShell7, powerShell7, windowsPowerShell],
+      toolsPowerShell7
+    ],
+    [
+      "PowerShell 7 from the default Program Files",
+      windowsSystem,
+      [powerShell7, windowsPowerShell],
+      powerShell7
+    ],
+    [
+      "Windows PowerShell when PowerShell 7 is not installed",
+      windowsSystem,
+      [windowsPowerShell],
+      windowsPowerShell
+    ],
+    [
+      "PowerShell 7 from a quoted PATH entry",
+      { ...windowsSystem, Path: 'C:\\Windows\\system32;"D:\\Tools\\PowerShell"' },
+      [toolsPowerShell7],
+      toolsPowerShell7
+    ],
+    [
+      "PowerShell 7 from either spelling of PATH",
+      { SystemRoot: "C:\\Windows", PATH: "C:\\Windows\\system32", Path: "D:\\Tools\\PowerShell" },
+      [toolsPowerShell7],
+      toolsPowerShell7
+    ],
+    [
+      "PowerShell 7 from Program Files when it is not on the PATH",
+      { SystemRoot: "C:\\Windows", ProgramFiles: "D:\\Apps", Path: "C:\\Windows\\system32" },
+      ["D:\\Apps\\PowerShell\\7\\pwsh.exe", windowsPowerShell],
+      "D:\\Apps\\PowerShell\\7\\pwsh.exe"
+    ],
+    [
+      "the ComSpec shell when no PowerShell is there",
+      windowsSystem,
+      [windowsSystem.ComSpec],
+      windowsSystem.ComSpec
+    ],
+    [
+      "the system cmd.exe when ComSpec is missing",
+      windowsSystem,
+      nothingInstalled,
+      "C:\\Windows\\System32\\cmd.exe"
+    ],
+    [
+      "the system cmd.exe when ComSpec is unset",
+      { SYSTEMROOT: "D:\\Windows", ComSpec: "" },
+      nothingInstalled,
+      "D:\\Windows\\System32\\cmd.exe"
+    ],
+    ["an executable SHELL", { ...windowsSystem, SHELL: gitBash }, [gitBash, powerShell7], gitBash]
+  ])("starts Windows terminals in %s", async (_case, env, installed, shell) => {
+    const spawner = makeSpawner()
+    const manager = makeTerminalManager({
+      env,
+      platform: "win32",
+      executableExists: (path) => installed.includes(path),
+      userShell: () => undefined,
+      spawner
+    })
+
+    await run(manager.createTerminal(terminal("session-windows-shell")))
+
+    expect(spawner.requests[0]?.shell).toBe(shell)
   })
 })

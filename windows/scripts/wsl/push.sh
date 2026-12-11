@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+set -euo pipefail
+. ~/.profile
+branch="$1"
+cd ~/codevisor
+git fetch -q origin
+git switch -q --detach
+git fetch -q win "+refs/heads/$branch:refs/heads/$branch"
+git switch -q "$branch"
+bad=$(git log origin/main..HEAD --format='%an <%ae>%n%B' | grep -inE 'co-authored-by|generated with|claude|anthropic|noreply@anthropic' || true)
+if [ -n "$bad" ]; then
+  echo "attribution check FAILED:"
+  echo "$bad"
+  exit 1
+fi
+echo "attribution check: clean"
+git push -u origin "$branch" 2>&1 | sed 's/\x1b\[[0-9;]*m//g' | grep -vE '^\s*$|─|│|╭|╰' | tail -25
+echo "push exit ${PIPESTATUS[0]}"

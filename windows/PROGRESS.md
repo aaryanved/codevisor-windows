@@ -158,3 +158,50 @@ deploy, release, benchmark and scheduled workflows therefore cannot run.
 `windows/scripts/disable-upstream-workflows.sh` disables all of them except
 `windows-fork-ci.yml` once they register (BLOCKERS B2). No Turbo remote cache
 is configured locally (`TURBO_TOKEN`, `TURBO_API`, `TURBO_TEAM` unset).
+
+### Pushing through WSL2
+
+Native-Windows pushes cannot pass upstream's pre-push hook until the dev-script
+tests pass on Windows, and the brief forbids `--no-verify`. Instead:
+
+- Installed Ubuntu 24.04 in WSL2 (`wsl --install -d Ubuntu-24.04 --no-launch`,
+  no admin needed), with a normal user `dev`, build tools, Python, `jq`, Node
+  24.21.0 and Bun 1.4.2 (both SHA-256 verified), and Swift 6.4.3 through
+  swiftly. This matches what upstream's `ubuntu-24.04` CI job has.
+- `~/codevisor` in WSL is a clone of the fork, with the Windows checkout as a
+  fetch-only remote `win` and upstream push disabled. Git credentials come
+  from the Windows `gh` login through interop; no token is stored.
+- `windows/scripts/wsl/push.sh <branch>` fetches the branch from the Windows
+  checkout, runs the attribution check, then pushes, which runs the real
+  pre-push hook on Linux.
+
+Two Linux-environment gaps had to be closed before the hook passed:
+`tier2-pair.test.mjs` needs `jq`, and `swift-lint.test.mjs` needs
+`libsourcekitdInProc.so` (Swift installed, and `LINUX_SOURCEKIT_LIB_PATH`
+pointing at the swiftly toolchain because swiftly's `swift` is a proxy).
+
+```
+$ wsl -d Ubuntu-24.04 -u dev -- bash -l push.sh fork/m0-setup
+attribution check: clean
+  ✓ format:check       1.9s
+  ✓ lint              11.7s
+  ✓ comments:check     0.6s
+  ✓ ratchet:check      0.0s
+  ✓ boundaries         3.2s
+  ✓ dev:scripts:test   6.5s
+✔️ checks (24.09 seconds)
+ * [new branch]  fork/m0-setup -> fork/m0-setup
+```
+
+After the push, `gh api …/actions/workflows` still reports `total_count: 0`,
+so B2 stands.
+
+### Subagent usage
+
+M0.1 used no subagents. `/usage` is a user command and not available from
+inside the session; the owner can run it to see the breakdown.
+
+### M0.1 result
+
+Done, except what waits on BLOCKERS B2 (enable Actions), B3 (Spectre libs) and
+B5 (Developer Mode), each with a working local substitute.

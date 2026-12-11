@@ -234,7 +234,7 @@ describe("@codevisor/agent-runtime", () => {
     const home = mkdtempSync(join(tmpdir(), "codevisor-locate-"))
     const bundled = join(home, "Applications", "Codex.app", "Contents", "Resources")
     mkdirSync(bundled, { recursive: true })
-    const binary = join(bundled, "codex")
+    const binary = join(bundled, process.platform === "win32" ? "codex.exe" : "codex")
     writeFileSync(binary, "#!/bin/sh\n", { mode: 0o755 })
     try {
       expect(locateExecutableOnPath(binary, {})).toBe(binary)

@@ -1,11 +1,13 @@
-import { accessSync, constants } from "node:fs"
+import { accessSync, constants, statSync } from "node:fs"
 
 import type { HarnessDefinition, ProviderEnvironment } from "./types.js"
+import { locateWindowsExecutable } from "./windows-executables.js"
 
 export const locateExecutableOnPath = (
   name: string,
   env: NodeJS.ProcessEnv
 ): string | undefined => {
+  if (process.platform === "win32") return locateWindowsExecutable(name, env, isFile)
   if (name.startsWith("/") || name.startsWith("~/")) {
     if (name.startsWith("~/") && env.HOME === undefined) {
       return undefined
@@ -29,6 +31,14 @@ export const locateExecutableOnPath = (
     }
   }
   return undefined
+}
+
+const isFile = (path: string): boolean => {
+  try {
+    return statSync(path).isFile()
+  } catch {
+    return false
+  }
 }
 
 export const locateHarnessBinary = (

@@ -9,11 +9,12 @@ import { makeBotsService } from "./bots-service.js"
 import { makeBrowserFaviconService } from "./browser-favicon-service.js"
 import { makeBrowserStateService } from "./browser-state-service.js"
 import { makeCheckoutsService } from "./checkouts-service.js"
+import { configureConnection } from "./connection-settings.js"
 import { makeCreatedAgentsService } from "./created-agents-service.js"
 import { runDatabaseMigrations } from "./database-migrations.js"
 import { makeDatabaseSpaceService } from "./database-space.js"
 import { makeDeferredArchivesService } from "./deferred-archives.js"
-import { attempt } from "./errors.js"
+import { attempt, type DatabaseError } from "./errors.js"
 import { makeEventsService } from "./events-service.js"
 import { makeFilesService } from "./files-service.js"
 import { makeFleetBotsService } from "./fleet-bots-service.js"
@@ -49,6 +50,16 @@ import { makeWorkspaceGitService } from "./workspace-git.js"
 import { makeWorkspaceMediaService } from "./workspace-media.js"
 import { makeWorkspacesService } from "./workspaces-service.js"
 import { makeWorktreesService } from "./worktrees-service.js"
+
+export const migratedService = (
+  sqlite: Database.Database,
+  config: CodevisorDatabaseConfig
+): Effect.Effect<CodevisorDatabaseService, DatabaseError> =>
+  Effect.suspend(() => {
+    configureConnection(sqlite)
+    const service = createService(sqlite, config)
+    return Effect.as(service.migrate, service)
+  })
 
 export const createService = (
   sqlite: Database.Database,

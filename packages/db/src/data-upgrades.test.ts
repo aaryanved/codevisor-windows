@@ -1,3 +1,5 @@
+import { existsSync } from "node:fs"
+
 import type { Project, SessionSummary } from "@codevisor/api"
 import Database from "better-sqlite3"
 import { Effect } from "effect"
@@ -364,5 +366,6 @@ describe("@codevisor/db", () => {
     ).rejects.toBeInstanceOf(DatabaseError)
     expect(progress.at(-1)).toMatchObject({ state: "failed" })
     expect(progress.at(-1)?.error).toContain("verification failed")
+    expect(existsSync(`${filename}-wal`)).toBe(false)
   })
 })

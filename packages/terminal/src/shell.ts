@@ -1,5 +1,6 @@
 import { accessSync, constants } from "node:fs"
 import { userInfo } from "node:os"
+import { win32 } from "node:path"
 import { fileURLToPath } from "node:url"
 
 import type { TerminalManagerConfig } from "./types.js"
@@ -37,13 +38,11 @@ export const resolveDefaultShell = (
   if (config.defaultShell !== undefined) return config.defaultShell
 
   const canExecute = config.executableExists ?? executableExists
+  const platform = config.platform ?? process.platform
+  if (platform === "win32") return resolveWindowsShell(env, canExecute)
+
   const candidates = [env.SHELL, (config.userShell ?? userShellFromPasswd)()]
-  for (const candidate of candidates) {
-    if (candidate !== undefined && candidate !== "" && canExecute(candidate)) {
-      return candidate
-    }
-  }
-  return "/bin/sh"
+  return firstExecutable(candidates, canExecute) ?? "/bin/sh"
 }
 
 export const resolveUserId = (config: TerminalManagerConfig): number | undefined =>
@@ -59,3 +58,49 @@ export const withDefaultLocale = (
   platform !== "darwin" || env.LC_ALL || env.LC_CTYPE || env.LANG
     ? env
     : { ...env, LANG: "en_US.UTF-8" }
+
+const firstExecutable = (
+  candidates: ReadonlyArray<string | undefined>,
+  canExecute: (path: string) => boolean
+): string | undefined =>
+  candidates.find(
+    (candidate) => candidate !== undefined && candidate !== "" && canExecute(candidate)
+  )
+
+const resolveWindowsShell = (
+  env: NodeJS.ProcessEnv,
+  canExecute: (path: string) => boolean
+): string => {
+  const systemDirectory = win32.join(
+    windowsVariable(env, "SystemRoot") ?? "C:\\Windows",
+    "System32"
+  )
+  const programFiles = windowsVariable(env, "ProgramFiles") ?? "C:\\Program Files"
+  const candidates = [
+    env.SHELL,
+    ...onWindowsPath(env, "pwsh.exe"),
+    win32.join(programFiles, "PowerShell", "7", "pwsh.exe"),
+    win32.join(systemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe"),
+    windowsVariable(env, "ComSpec")
+  ]
+  return firstExecutable(candidates, canExecute) ?? win32.join(systemDirectory, "cmd.exe")
+}
+
+const onWindowsPath = (env: NodeJS.ProcessEnv, name: string): ReadonlyArray<string> =>
+  windowsVariables(env, "PATH")
+    .flatMap((path) => path.split(";"))
+    .map(unquoted)
+    .filter((directory) => directory.length > 0)
+    .map((directory) => win32.join(directory, name))
+
+const unquoted = (directory: string): string => directory.replace(/^"(.*)"$/, "$1")
+
+const windowsVariable = (env: NodeJS.ProcessEnv, name: string): string | undefined =>
+  windowsVariables(env, name)[0]
+
+const windowsVariables = (env: NodeJS.ProcessEnv, name: string): ReadonlyArray<string> =>
+  Object.keys(env)
+    .filter((key) => key.toUpperCase() === name.toUpperCase())
+    .toSorted()
+    .map((key) => env[key] ?? "")
+    .filter((value) => value.length > 0)

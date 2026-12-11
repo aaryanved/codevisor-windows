@@ -15,6 +15,9 @@ import {
 
 const envOutput = (path: string): string => `HOME=/Users/tester\nPATH=${path}\nLANG=en_US.UTF-8\n`
 
+const registryOutput = (path: string): string =>
+  JSON.stringify({ machine: { Path: { value: path, expand: false } }, user: {} })
+
 const missingPath = (): string => {
   const root = mkdtempSync(join(os.tmpdir(), "shell-env-test-"))
   onTestFinished(() => rmSync(root, { recursive: true }))
@@ -145,6 +148,7 @@ describe("resolveShellEnv", () => {
       base: { PATH: "" },
       platform: "darwin",
       homedir: "/Users/tester",
+      executableExists: () => true,
       runShell: () => Promise.resolve("PATH=/stale\nOTHER=x\nPATH=/fresh\n")
     })
     expect((resolved.PATH ?? "").split(":")[0]).toBe("/fresh")
@@ -264,18 +268,13 @@ describe("resolveShellEnv", () => {
       base: { SHELL: missingPath() },
       platform: "linux",
       homedir: "/h",
-      userShell: () => undefined,
+      userShell: () => process.execPath,
       runShell: (shell) => {
         shells.push(shell)
         return Promise.resolve(envOutput("/probed"))
       }
     })
-    expect(shells).toEqual(["/bin/bash"])
-  })
-
-  it("passes through untouched on win32", async () => {
-    const base = { PATH: "C:\\Windows", SHELL: "" }
-    await expect(resolveShellEnv({ base, platform: "win32" })).resolves.toBe(base)
+    expect(shells).toEqual([process.execPath])
   })
 
   it("honors a custom timeout", async () => {
@@ -285,6 +284,7 @@ describe("resolveShellEnv", () => {
       platform: "linux",
       homedir: "/h",
       timeoutMs: 123,
+      executableExists: () => true,
       runShell: (_shell, _args, timeoutMs) => {
         seen = timeoutMs
         return Promise.resolve(envOutput("/probed"))
@@ -307,11 +307,14 @@ describe("resolveShellEnv", () => {
   })
 
   it("defaults base/platform/homedir from the process without probing a login shell", async () => {
-    const resolved = await resolveShellEnv({
-      runShell: () => Promise.resolve(envOutput("/probed-default"))
-    })
+    const probed =
+      process.platform === "win32"
+        ? registryOutput("C:\\probed-default")
+        : envOutput("/probed-default")
+    const resolved = await resolveShellEnv({ runShell: () => Promise.resolve(probed) })
     if (process.platform === "win32") {
-      expect(resolved).toBe(process.env)
+      expect(resolved.PATH?.split(";")[0]).toBe("C:\\probed-default")
+      expect(Object.keys(resolved).filter((key) => key.toUpperCase() === "PATH")).toEqual(["PATH"])
     } else {
       expect(resolved.PATH).toContain("/probed-default")
       expect(resolved.PATH).toContain("/.local/bin")
@@ -323,13 +326,19 @@ describe("runShellCommand", () => {
   it("starts the shell in the requested directory", async () => {
     const directory = mkdtempSync(join(os.tmpdir(), "shell-env-cwd-"))
     onTestFinished(() => rmSync(directory, { recursive: true }))
-    const printed = await runShellCommand("/bin/sh", ["-c", "pwd -P"], 5000, process.env, directory)
-    expect(printed.trim()).toBe(realpathSync(directory))
+    const printed = await runShellCommand(
+      process.execPath,
+      ["-e", "process.stdout.write(process.cwd())"],
+      5000,
+      process.env,
+      directory
+    )
+    expect(printed).toBe(realpathSync(directory))
   })
 
   it("exports the supplied HOME to child scripts", async () => {
     await expect(
-      runShellCommand("/bin/sh", ["-uc", 'printf "%s" "$HOME"'], 5000, {
+      runShellCommand(process.execPath, ["-e", "process.stdout.write(process.env.HOME)"], 5000, {
         HOME: "/home/test user",
         PATH: "/usr/bin:/bin"
       })

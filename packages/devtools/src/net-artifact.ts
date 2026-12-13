@@ -2,7 +2,7 @@ import { createHash } from "node:crypto"
 import { constants, existsSync, readFileSync } from "node:fs"
 import { cp, mkdir, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises"
 import { homedir } from "node:os"
-import { dirname, join, relative } from "node:path"
+import { delimiter, dirname, join, relative } from "node:path"
 
 import { withArtifactLock } from "./artifact-lock.ts"
 import { runCommand } from "./commands.ts"
@@ -131,18 +131,25 @@ export const rustupProxyDirectories = (home: string = homedir()): Array<string> 
   "/usr/local/opt/rustup/bin"
 ]
 
+const executable = (name: string): string => (process.platform === "win32" ? `${name}.exe` : name)
+
 export async function findRustup(
   directories: ReadonlyArray<string> = rustupProxyDirectories()
 ): Promise<string | undefined> {
   for (const directory of directories) {
     if (
-      (await pathExists(join(directory, "rustup"))) &&
-      (await pathExists(join(directory, "cargo")))
+      (await pathExists(join(directory, executable("rustup")))) &&
+      (await pathExists(join(directory, executable("cargo"))))
     )
       return directory
   }
   return undefined
 }
+
+const pathVariable = (environment: Environment): string =>
+  (process.platform === "win32"
+    ? Object.keys(environment).find((name) => name.toUpperCase() === "PATH")
+    : undefined) ?? "PATH"
 
 export async function cargoEnvironment(
   repoRoot: string,
@@ -156,9 +163,10 @@ export async function cargoEnvironment(
     )
   }
   const rust = await rustToolchain(repoRoot)
+  const path = pathVariable(environment)
   const cargo = {
     ...environment,
-    PATH: `${directory}:${environment.PATH ?? ""}`,
+    [path]: `${directory}${delimiter}${environment[path] ?? ""}`,
     RUSTUP_TOOLCHAIN: rust
   }
   await runCommand(
@@ -285,7 +293,7 @@ async function runNetTask<T>(
 }
 
 function turboCommand(repoRoot: string): TurboCommand {
-  const installed = join(repoRoot, "node_modules", ".bin", "turbo")
+  const installed = join(repoRoot, "node_modules", ".bin", executable("turbo"))
   if (existsSync(installed)) return { command: installed, args: [] }
 
   return { command: "npx", args: ["--yes", `turbo@${pinnedTurbo(repoRoot)}`] }

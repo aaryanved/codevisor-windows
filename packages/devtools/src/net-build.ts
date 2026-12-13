@@ -82,6 +82,9 @@ async function compileNodeAddon(
   throw new Error(`can't build the codevisor-net addon for ${target} on ${hostTarget()}`)
 }
 
+const hostLibrary =
+  process.platform === "win32" ? "codevisor_net_node.dll" : "libcodevisor_net_node.dylib"
+
 async function compileForHost(repoRoot: string, environment: Environment): Promise<string> {
   const args = ["--release", "--locked", "-p", "codevisor-net-node"]
   const env = await cargoEnvironment(repoRoot, environment)
@@ -89,7 +92,7 @@ async function compileForHost(repoRoot: string, environment: Environment): Promi
   const phase = `Compiling the Node addon for ${hostTarget()}`
   if (process.platform !== "linux") {
     await runWithProgress("cargo", ["build", ...args], { cwd, env }, phase)
-    return join(cwd, "target", "release", "libcodevisor_net_node.dylib")
+    return join(cwd, "target", "release", hostLibrary)
   }
 
   const lock = await readNetLock(repoRoot)

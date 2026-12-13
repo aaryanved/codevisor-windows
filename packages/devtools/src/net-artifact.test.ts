@@ -40,7 +40,8 @@ import {
 const directory = (root: string, name: string, files: Array<string>) => {
   const path = join(root, name)
   mkdirSync(path, { recursive: true })
-  for (const file of files) writeFileSync(join(path, file), "")
+  const extension = process.platform === "win32" ? ".exe" : ""
+  for (const file of files) writeFileSync(join(path, `${file}${extension}`), "")
   return path
 }
 

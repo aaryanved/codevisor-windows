@@ -111,8 +111,8 @@ fs.writeFileSync(library, "host addon")
   })
 
   it("refuses targets it can't build from this host", async () => {
-    await expect(buildNodeAddon("/repo", "win32-x64")).rejects.toThrow(
-      /can't build the codevisor-net addon for win32-x64/
+    await expect(buildNodeAddon("/repo", "freebsd-x64")).rejects.toThrow(
+      /can't build the codevisor-net addon for freebsd-x64/
     )
   })
 })

@@ -86,6 +86,6 @@ describe("codevisor-net addon", () => {
     expect(defaultAddonPath({ CODEVISOR_NET_ADDON: "/opt/codevisor/net.node" })).toBe(
       "/opt/codevisor/net.node"
     )
-    expect(defaultAddonPath({})).toMatch(/native\/[a-z0-9]+-[a-z0-9]+\/codevisor_net\.node$/)
+    expect(defaultAddonPath({})).toMatch(/native[\\/][a-z0-9]+-[a-z0-9]+[\\/]codevisor_net\.node$/)
   })
 })

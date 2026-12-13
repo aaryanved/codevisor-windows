@@ -15,6 +15,7 @@
     { "path": "../adapter-muse" },
     { "path": "../adapter-opencode" },
     { "path": "../db" },
+    { "path": "../processes" },
     { "path": "../terminal" },
     { "path": "../updater" }
   ]

@@ -21,6 +21,7 @@ import {
 import type { HarnessAuthManager } from "./harness-auth-types.js"
 import { recordOrEmpty } from "./json-values.js"
 import { MUSE_HARNESS_ID, type MuseAuth } from "./muse-auth.js"
+import { stopLaunched } from "./stop-launched.js"
 
 export type HarnessLoginOperations = Pick<
   HarnessAuthManager,
@@ -207,7 +208,7 @@ export const makeHarnessLoginOperations = (
       return flow
     } catch (cause) {
       cursorLogins.delete(flowId)
-      child.kill()
+      stopLaunched(child)
       throw cause
     }
   }
@@ -371,7 +372,7 @@ export const makeHarnessLoginOperations = (
     const cursor = cursorLogins.get(flowId)
     if (cursor !== undefined) {
       cursorLogins.delete(flowId)
-      cursor.child.kill()
+      stopLaunched(cursor.child)
       await config.sharedAccounts?.()?.loginFailed(cursor.accountId)
       return
     }

@@ -3,6 +3,7 @@ import { randomBytes } from "node:crypto"
 import { readFile } from "node:fs/promises"
 
 import { errnoCode, optionalString, parseJsonRecord, recordOrEmpty } from "./json-values.js"
+import { stopLaunched } from "./stop-launched.js"
 
 export interface OpenCodeProfile {
   readonly command: string
@@ -65,7 +66,7 @@ export const stopChild = (child: ChildProcessWithoutNullStreams): Promise<void> 
       resolve()
     }
     child.once("exit", done)
-    if (!child.killed) child.kill("SIGTERM")
+    if (!child.killed) stopLaunched(child)
     const timer = setTimeout(() => {
       if (child.exitCode === null) child.kill("SIGKILL")
     }, 1_000)

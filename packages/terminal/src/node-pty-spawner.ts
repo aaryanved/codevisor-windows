@@ -7,6 +7,8 @@ import { PORTABLE_TERM } from "./shell.js"
 import type { TerminalSpawner } from "./types.js"
 import { TerminalError } from "./types.js"
 
+const onWindows = process.platform === "win32"
+
 /* v8 ignore start */
 export const nodePtySpawner: TerminalSpawner = {
   spawn: (request, handlers) =>
@@ -42,11 +44,13 @@ export const nodePtySpawner: TerminalSpawner = {
             } catch {}
           },
           kill: () => {
-            void tree.stop().catch(() => child.kill("SIGKILL"))
+            void tree.stop().catch(() => child.kill(onWindows ? undefined : "SIGKILL"))
           },
           stop: () => tree.stop(),
           hangUp: () => {
-            if (!exited) child.kill("SIGHUP")
+            if (exited) return
+            if (onWindows) void tree.stop().catch(() => undefined)
+            else child.kill("SIGHUP")
           },
           tree: { member: tree.member, recentlyAlive: tree.recentlyAlive, cwd: processCwd },
           isShellInForeground: () =>

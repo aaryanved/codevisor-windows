@@ -41,7 +41,7 @@ const manifest = (version: string, buildNumber: number): string =>
     version,
     buildNumber,
     targets: Object.fromEntries(
-      ["darwin-arm64", "darwin-x64", "linux-arm64", "linux-x64"].map((target) => [
+      ["darwin-arm64", "darwin-x64", "linux-arm64", "linux-x64", "win32-x64"].map((target) => [
         target,
         {
           archiveURL: `https://updates.codevisor.dev/updates/${buildNumber}/codevisor-server-${target}.tar.gz`

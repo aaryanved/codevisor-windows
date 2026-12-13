@@ -5,7 +5,13 @@ import { pipeline } from "node:stream/promises"
 
 import type { UpdateApplyState, UpdateInfo } from "@codevisor/api"
 import type { CodevisorDatabaseService } from "@codevisor/db"
-import { installRuntime, planRestart, resolveInstallRoot } from "@codevisor/updater"
+import {
+  bundledNode,
+  installRuntime,
+  planRestart,
+  removePreviousRuntimes,
+  resolveInstallRoot
+} from "@codevisor/updater"
 import {
   channelFromSyncedValue,
   explainDiskFull,
@@ -28,6 +34,7 @@ import { Effect } from "effect"
 import { processShutdown } from "./infra/shutdown-hooks.js"
 import { failedApply, handOffToHostApp, latestApplyState } from "./serve-app-handoff.js"
 import { SERVER_PROCESS_TITLE, SERVER_UPDATE_CHECK_TTL_MS } from "./serve-boot.js"
+import { startAfterExit } from "./serve-restart.js"
 import type { CodevisorServerUpdater } from "./server.js"
 
 const APP_UPDATE_HANDOFF_EXIT_CODE = 85
@@ -61,6 +68,7 @@ const LEGACY_RELEASE_BASE_URL =
 const releasePlatform = () => {
   if (process.platform === "darwin") return "darwin"
   if (process.platform === "linux") return "linux"
+  if (process.platform === "win32") return "win32"
   return undefined
 }
 
@@ -99,6 +107,7 @@ export const makeSelfUpdater = (options: {
     runningEntrypoint: process.argv[1]
   })
   void reportPrune(updates.prune([]))
+  void removeReplacedRuntime(resolveInstallRoot(process.argv[1]))
 
   const syncedChannel = async (): Promise<ServerUpdateChannel | undefined> => {
     const entries = await Effect.runPromise(options.db.getSyncEntries("settings")).catch(
@@ -347,19 +356,21 @@ export const makeSelfUpdater = (options: {
       return
     }
 
-    await startDetachedHandoff(
-      "/bin/bash",
-      [
-        "-c",
-        `sleep 1; exec -a ${SERVER_PROCESS_TITLE} "$@"`,
-        "bash",
-        join(runtimeRoot, "bin", "node"),
-        join(runtimeRoot, "main.js"),
-        "serve",
-        ...options.serveArgs
-      ],
-      true
-    )
+    const command = [
+      bundledNode(runtimeRoot),
+      join(runtimeRoot, "main.js"),
+      "serve",
+      ...options.serveArgs
+    ]
+    if (process.platform === "win32") {
+      await startAfterExit(process.pid, command)
+    } else {
+      await startDetachedHandoff(
+        "/bin/bash",
+        ["-c", `sleep 1; exec -a ${SERVER_PROCESS_TITLE} "$@"`, "bash", ...command],
+        true
+      )
+    }
     setTimeout(() => void processShutdown.exit(0), 300)
   }
 
@@ -377,15 +388,23 @@ const requireReleaseTarget = (): string => {
 const extractRuntime = async (archivePath: string, runtimeDir: string): Promise<string> => {
   mkdirSync(runtimeDir, { recursive: true })
   await extractArchive(archivePath, runtimeDir)
-  if (!existsSync(join(runtimeDir, "main.js")) || !existsSync(join(runtimeDir, "bin", "node"))) {
+  if (!existsSync(join(runtimeDir, "main.js")) || !existsSync(bundledNode(runtimeDir))) {
     throw new Error(`Downloaded runtime at ${runtimeDir} is incomplete`)
   }
   return runtimeDir
 }
 
+const tarProgram = (): string =>
+  process.platform === "win32"
+    ? join(process.env.SystemRoot ?? "C:\\Windows", "System32", "tar.exe")
+    : "tar"
+
 const extractArchive = (archivePath: string, destination: string): Promise<void> =>
   new Promise<void>((resolve, reject) => {
-    const untar = spawn("tar", ["-xzf", archivePath, "-C", destination], { stdio: "ignore" })
+    const untar = spawn(tarProgram(), ["-xzf", archivePath, "-C", destination], {
+      stdio: "ignore",
+      windowsHide: true
+    })
     untar.once("error", reject)
     untar.once("exit", (code) => {
       if (code === 0) resolve()
@@ -396,6 +415,15 @@ const extractArchive = (archivePath: string, destination: string): Promise<void>
 const contentLength = (response: Response): number | undefined => {
   const bytes = Number(response.headers.get("content-length"))
   return Number.isFinite(bytes) && bytes > 0 ? bytes : undefined
+}
+
+const removeReplacedRuntime = async (installRoot: string | undefined): Promise<void> => {
+  if (process.platform !== "win32" || installRoot === undefined) return
+  try {
+    await removePreviousRuntimes(installRoot)
+  } catch (cause) {
+    console.error(`Could not remove the previous Codevisor server: ${String(cause)}`)
+  }
 }
 
 const reportPrune = async (pruning: Promise<ServerUpdatePrune>): Promise<void> => {

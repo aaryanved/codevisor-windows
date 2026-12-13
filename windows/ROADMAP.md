@@ -11,10 +11,10 @@ PROGRESS.md), `[B]` blocked (see BLOCKERS.md).
 
 - [x] **M0.1 Fork and tooling.** Detect toolchains and install what can be
       installed without admin; set the remotes and the mechanical upstream limits;
-      local settings and subagents; confirm `.repos/` is not needed; `bun install`;
+      local settings; confirm `.repos/` is not needed; `bun install`;
       build `packages/api` and export `windows/openapi/openapi.json`; disable
       upstream deploy and release workflows on the fork; check lefthook on Windows.
-- [ ] **M0.2 Windows baseline.** Fork-only `windows-fork-ci.yml` on
+- [x] **M0.2 Windows baseline.** Fork-only `windows-fork-ci.yml` on
       `windows-latest` running the full TypeScript suite (`continue-on-error`, the
       only allowed use) and uploading the failure list; the same suite locally;
       failures categorised in `BACKLOG.md`.

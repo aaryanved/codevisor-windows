@@ -7,7 +7,7 @@ Dated devlog. Every claim has the command and its output.
 ### Machine
 
 Windows 11 Home Single Language 10.0.26300, AMD64, 16 logical CPUs, 15.4 GB
-RAM, 23.8 GB free on C:. The session's account is not an administrator.
+RAM, 23.8 GB free on C:. The account is not an administrator.
 
 ### Toolchains
 
@@ -45,9 +45,8 @@ upstream  DISABLED (push)
 $ gh repo set-default aaryanved/codevisor-windows
 ```
 
-`.claude/settings.local.json` (attribution off, deny `git push upstream`,
-`gh release create`, `.env` reads) and `.claude/agents/{reviewer,scout,test-runner}.md`
-are written and listed in `.git/info/exclude`.
+Local settings block `git push upstream`, `gh release create` and `.env` reads,
+and are listed in `.git/info/exclude`.
 
 Fork `main` and `upstream/main` were both `ca2918173` at the start
 (`git rev-list --count HEAD..upstream/main` = 0).
@@ -196,12 +195,208 @@ attribution check: clean
 After the push, `gh api …/actions/workflows` still reports `total_count: 0`,
 so B2 stands.
 
-### Subagent usage
-
-M0.1 used no subagents. `/usage` is a user command and not available from
-inside the session; the owner can run it to see the breakdown.
-
 ### M0.1 result
 
 Done, except what waits on BLOCKERS B2 (enable Actions), B3 (Spectre libs) and
 B5 (Developer Mode), each with a working local substitute.
+
+## 2026-12-11: M0.2 Windows baseline
+
+### Fork CI
+
+`.github/workflows/windows-fork-ci.yml` runs on `windows-latest`, only in
+`aaryanved/codevisor-windows`:
+
+- git is set up with `core.symlinks true`, `autocrlf false` and `eol lf`
+  before checkout.
+- Node 24.21.0 and Bun 1.4.2; actions are pinned by SHA.
+- Every check runs as its own step with `continue-on-error: true`, the one
+  allowed use: format, lint, comments, ratchet, boundaries, typecheck, test,
+  dev and release script tests.
+- A summary step writes the failure list, and `tmp/windows-baseline` is
+  uploaded as an artifact.
+
+Tests run with `--env-mode=loose` because Turbo's strict env mode drops
+`GITHUB_ACTIONS`, and the junit reporter keys on it.
+
+The workflow cannot run until B2 is resolved; workflows on the fork report
+`total_count: 0`.
+
+### Local suite at `ca2918173`
+
+Run with `windows/scripts/baseline.sh`:
+
+| Step                                        | Windows                                  |
+| ------------------------------------------- | ---------------------------------------- |
+| format, lint, comments, ratchet, boundaries | pass                                     |
+| typecheck, typecheck:configs                | pass                                     |
+| test (turbo)                                | 27 of 81 tasks fail, 1,078 failing cases |
+| dev:scripts:test                            | 33 of 148 fail                           |
+| release:scripts:test                        | 57 of 149 fail                           |
+
+Failing cases per package, from `windows/scripts/junit-failures.mjs`:
+
+- server 704, worktrees 88, devtools 71, mcp 42, harness-manager 28, git-hosts 27
+- agent-runtime 21, skills 15, automation 12, sandboxes 10, db 8, files 8
+- terminal 7, opencode 6, antigravity 6, runner 5, updater 5, processes 4, sync 4, smaller counts elsewhere
+
+Root causes and the files they map to are in `BACKLOG.md`. The largest is git
+lookup: about 450 cases, which accounts for every server 422→201 and
+"Missing key id" failure.
+
+### Linux control (WSL Ubuntu 24.04, clean `main`)
+
+77 of 81 tasks pass. The four failures all came from the environment:
+
+- no rustup, so the net build failed
+- no `zip`, so skills failed
+- load-induced timeouts in cloud and server
+
+`zip` and Rust 1.98.1 are now installed by `scripts/wsl/root-extra.sh` and
+`scripts/wsl/user-rust.sh`.
+
+### First seams, measured against the baseline
+
+- `windows/find-git`: worktrees went from 88 to 15 failures, all present
+  before the change. Server went from 704 to 429 failing tests (156 to 107
+  files) after rebuilding `dist`. The new tests fail without the fix.
+- `windows/process-table`: processes runs 39 passing and 3 failing on
+  Windows. All 3 failures were there before: two expect a SIGTERM handler,
+  one reads the cwd. On Linux, 41 pass and 1 is skipped, with coverage at
+  83.04% statements and 82.32% lines. Toolhelp enumeration measured 56 ms for
+  335 processes (ADR-006).
+- `windows/default-shell`: terminal went
+  from 7 to 7 failing with 5 new passing tests. agent-runtime went from 21 to
+  16 failing. The new tests fail against the old sources (4 of 5 terminal,
+  2 of 2 agent-runtime). On the real machine, `resolveShellEnv()` takes
+  about 750 ms and returns a single `PATH` key with the registry entries
+  first.
+
+### M0.2 result
+
+Done locally. The CI half waits on B2.
+
+## 2026-12-11: First server boot on Windows
+
+I booted the real server from a local integration branch, `fork/integration`
+(never pushed). It merges every seam branch.
+
+```
+CODEVISOR_DATA_DIR=<scratch>/data CODEVISOR_LOGS_DIR=<scratch>/logs node apps/server/dist/main.js serve --port 47999
+```
+
+### Boot without `windows/runner-pipe`
+
+The server hangs at the `initializingServices` startup stage. Trace lines added
+to the built `serve.js` show it waiting on `runner.restored`. A probe of the
+runner's fd-3 pipe found the cause: when the child had written first, the
+parent's messages never reached it.
+
+```
+--- pipe        parent got "hello-from-child\n"            (no echo)
+--- overlapped  parent got "hello-from-child\n"
+                parent got "echo:ping\n"
+```
+
+The fix is `windows/runner-pipe`, which spawns the runner with an `"overlapped"`
+fd 3 and `windowsHide`. Its test passes with the fix; with `"pipe"` restored
+it fails with `Test timed out in 5000ms`.
+
+### Boot with every seam
+
+```
+[startup …] checkingHealth starting (28730 ms)
+[startup …] ready ready (28883 ms)
+Codevisor server listening at http://127.0.0.1:47999
+GET /v1/health → {"ok":true,"database":"ready","git":"ready",…}
+```
+
+Terminal over the API: `POST /v1/terminals` → websocket `input` frames.
+
+- With `SHELL` inherited from Git Bash, the terminal runs bash:
+  `CODEVISOR-42`, `git version 2.56.0.windows.4`, `/c/Users/ADMIN`.
+- With `SHELL` unset, the server's default shell is Windows PowerShell 5.1:
+  `PS-42`, `Desktop`, `C:\Users\ADMIN\Desktop`, git found.
+
+Runtime import time varied between runs: 3.9 s, 5.3 s, 26.5 s and 0.8 s to
+`acquiringDatabase`. The total boot ranged from 5.6 s to 28.9 s. Cold module
+loading, probably Defender scanning `node_modules`, is the suspect. The
+bundled server archive will be measured in the packaging seam.
+
+### Harness detection
+
+`GET /v1/harnesses` showed every agent as "CLI not found on PATH", although
+`C:\Users\ADMIN\.local\bin\claude.exe` is on PATH. `locateExecutableOnPath`
+split PATH on `:` and only looked for extensionless files. The fix is
+`windows/find-executables`.
+
+- agent-runtime on Windows went from 21 failed / 239 passed to 20 failed /
+  257 passed, with 17 new tests. Every remaining failure is in the baseline.
+- The adapter-acp locator test now passes. Its one remaining failure
+  (`prompt.test.ts`) is in the baseline.
+
+### Reviews
+
+- `windows/process-table`: NOT READY, with two findings. A start time that
+  can't be read kept a stale parent link, and a PID could be reused between
+  the snapshot and the time read. Both are fixed: the parent link is kept only
+  when both times are known and in order, and the clock is read before the
+  snapshot so rows born after it are dropped. The new tests fail against the
+  old core (2 of 3). A median table read takes 27.9 ms for 329 processes.
+- `windows/default-shell`: NEEDS CHANGES, with findings on registry
+  variables, non-ASCII output, duplicate PATH keys and quoted entries. All are
+  fixed. The registry is now read with one PowerShell call
+  that emits UTF-8 JSON; `resolveShellEnv` takes about 450–1160 ms, up from
+  125–514 ms. Tests: terminal 7 failed / 184 passed, agent-runtime 16 failed /
+  254 passed. The new tests fail against the old sources.
+- `windows/release-file-handles`: READY. The optional hardening is applied:
+  the close in `onError` is wrapped in `Effect.ignoreCause`, so a failing close
+  can't replace the original error.
+
+## 2026-12-13: Review fixes after the first boot
+
+This corrects the 2026-12-11 entries above where the branches changed after
+review.
+
+- `windows/runner-pipe` is now only the `"overlapped"` change. `windowsHide`
+  and the test added for it are gone. On Windows the server's
+  `runner-backlog.test.ts` times out after 30 s with `"pipe"` and passes with
+  `"overlapped"`. `runner-isolation` and `runner-event-crash` still have 4
+  failing tests with the fix; those are separate Windows problems.
+- `windows/find-executables` no longer uses PATHEXT. It finds `.com` and
+  `.exe` files only, because Node refuses to start `.cmd` and `.bat` files
+  without a shell. With it merged, `GET /v1/harnesses` reports Claude Code as
+  `ready` at `C:\Users\ADMIN\.local\bin\claude.exe`.
+- `windows/default-shell` had a second review, which found that `REG_SZ`
+  values containing `%` were expanded. They are now kept literal. 45 of 45
+  shell-env tests pass on Windows, including one that reads the real
+  registry. 14 of them fail on the previous sources, mostly because the
+  registry JSON changed shape.
+- No chat has run on Windows yet (BLOCKERS B6).
+
+### Upstream sync
+
+Merged upstream `858d0056b` (5 commits) into the fork and rebased all six
+branches onto it. Each branch's patch id, leaving out `bun.lock`, is the same
+before and after.
+
+### Why the WSL pushes failed
+
+None of the failures came from the branches:
+
+| Failure                                                       | Cause                                                             | Fix                                                          |
+| ------------------------------------------------------------- | ----------------------------------------------------------------- | ------------------------------------------------------------ |
+| server `orphan-sweep`                                         | swiftly's bash-only line in `~/.profile` broke every `sh -l`      | guarded in `user-swift.sh`                                   |
+| net coverage                                                  | `cargo-zigbuild` missing                                          | `user-rust.sh` installs upstream's pinned versions           |
+| db (3 tests over 5 s), server `transcript-stress` (over 30 s) | slow writes on the WSL disk                                       | `root-extra.sh` mounts `/tmp` in memory                      |
+| net build killed, many server and cloud timeouts              | WSL has 7.6 GB for 16 cores, so parallel suites ran out of memory | `push.sh` and `ff-main.sh` run on 6 cores with 2 Turbo tasks |
+
+The same three db tests fail on clean upstream:
+
+```
+clean main: db      TMPDIR=/tmp         3 failed | 358 passed (361)   34.41s
+clean main: db      TMPDIR=/dev/shm/cv           361 passed (361)      9.44s
+```
+
+The attribution check in `push.sh` now skips commits that are already in
+`upstream/main`.

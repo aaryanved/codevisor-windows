@@ -29,3 +29,23 @@ seams make those tests pass, pushes can move back to native Windows.
 `.git/config` (not identity settings), because Git for Windows defaults to
 CRLF and upstream has no `.gitattributes`. A `.gitattributes` is a candidate
 upstream branch.
+
+## D5. koffi for Windows process calls
+
+`packages/processes` needs native Win32 calls on Windows (ADR-006). I chose
+the koffi FFI library over a Rust napi crate so the Windows server does not
+depend on upstream's Rust build pipeline. If 851-labs prefers Rust, the same
+declarations move into a small crate without changing the JavaScript seam.
+
+## D6. USERNAME is not taken from the machine registry
+
+The machine `Environment` key holds `USERNAME=SYSTEM`. Windows sets USERNAME
+per logon, so the agent environment keeps the server's value instead of
+layering the registry one over it.
+
+## D7. Reading the registry environment through PowerShell
+
+On Windows, agents' environment is read from the registry with one
+`powershell.exe` call that prints UTF-8 JSON. `reg.exe` was faster but prints
+in the OEM code page, which garbles non-ASCII paths. The read takes about
+0.5–1.2 s and is cached, like the login-shell read on macOS and Linux.

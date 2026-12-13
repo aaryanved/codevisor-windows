@@ -6,7 +6,7 @@ Work continues on everything that does not depend on these.
 
 The brief's section 0 placeholders were not filled in. Assumed:
 `GITHUB_OWNER = aaryanved` (the fork is `aaryanved/codevisor-windows`), and
-`STATUS_WITH_851_LABS = not yet contacted`. Tell the session if either is
+`STATUS_WITH_851_LABS = not yet contacted`. Say so if either is
 wrong. Nothing is filed on 851-labs' repository until the status is
 "terms agreed".
 
@@ -53,5 +53,25 @@ Git checks them out as small text files, which breaks `format:check` (on
 
 1. Settings > System > For developers > Developer Mode: On (needs an admin
    prompt).
-2. Tell the session; it will run `git config core.symlinks true` and restore
+2. Then run `git config core.symlinks true` and restore
    the links.
+
+## B6. Sign an agent into a Windows test server
+
+With the seam branches merged, the Windows server finds Claude Code
+(`readiness: ready`, `C:\Users\ADMIN\.local\bin\claude.exe`, 2.1.322). A fresh
+server has no Claude accounts of its own, though, and a chat needs one. I won't
+copy this machine's Claude login into a test server unattended. Refreshing
+that token could sign you out of Claude Code itself.
+
+Steps when you're at the machine:
+
+1. In the repo, check out the local integration branch: `git checkout fork/integration`.
+2. Build and start a server in a scratch data dir:
+   `bun x turbo run build --filter=@codevisor/server...`, then
+   `CODEVISOR_DATA_DIR=%TEMP%\cv\data CODEVISOR_LOGS_DIR=%TEMP%\cv\logs node apps/server/dist/main.js serve --port 47999`.
+3. Sign in to Claude Code on that server through its browser login: from the
+   Mac app connected to this PC, or with the `claude-login` method in
+   `/v1/harnesses`. Either a throwaway account or an API key works.
+4. Tell me it's signed in. I'll run the chat checks: a reply, a follow-up, a
+   question, a terminal, and the same for Codex once it's installed.

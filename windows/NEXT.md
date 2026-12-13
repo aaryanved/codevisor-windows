@@ -1,28 +1,25 @@
 # Next
 
-Updated: 2026-12-11
+Updated: 2026-12-13
 
 ## Where we are
 
-M0.1 is done (PROGRESS.md). Fork-only material is on `fork/m0-setup`, being
-merged into fork `main` through a fork PR. Starting M0.2.
+M0.1 and M0.2 are done (PROGRESS.md); CI waits on B2. Phase 1 is under way.
+The server boots on Windows, serves terminals and finds Claude Code. No chat
+has run yet (B6). Every branch is rebased onto upstream `858d0056b`.
 
 ## In the middle of
 
-M0.2 Windows baseline: the fork-only `windows-fork-ci.yml` and the local full
-TypeScript suite on Windows.
+- Pushing the six reviewed branches in UPSTREAM_PRS.md through WSL.
 
 ## Next three steps
 
-1. Write `.github/workflows/windows-fork-ci.yml` (windows-latest, symlinks
-   on, LF checkout, Node 24.21.0, Bun 1.4.2, `bun install`, then the full
-   suite with `continue-on-error: true` and the failure list uploaded). It
-   cannot run until BLOCKERS B2.
-2. Run the suite locally (`bun run test`, `bun run typecheck`, lint and the
-   other `check:js` steps) with logs in `tmp/`, and the same in WSL as the
-   Linux control.
-3. Categorise every Windows-only failure in `windows/BACKLOG.md` by seam and
-   file.
+1. Start `.cmd` and `.bat` shims safely, so npm-installed agents such as Codex
+   can be found and launched.
+2. Signals and graceful stop on Windows, and the runner tests that still fail
+   there (`runner-isolation`, `runner-event-crash`, `runner-reaping`).
+3. `win32-x64` target for `packages/net`, then the Windows server archive and
+   its install script.
 
 ## How to work on this machine
 
@@ -34,9 +31,16 @@ TypeScript suite on Windows.
   `wsl -d Ubuntu-24.04 -u dev -- bash -l <repo>/windows/scripts/wsl/push.sh <branch>`
   (call it through `powershell.exe -NoProfile -Command "wsl.exe …"` from Git
   Bash). It fetches the branch from this checkout, runs the attribution
-  check, and pushes with the real pre-push hook.
+  check, and pushes with the real pre-push hook. Keep the machine quiet while it runs;
+  the coverage runs are timing-sensitive.
+- Fork docs live in the worktree `.claude/worktrees/fork-docs`, so the main
+  checkout can stay on an upstream-bound branch.
+- Server tests import workspace packages from `dist`. Rebuild with
+  `bun x turbo run build --filter=@codevisor/server^...` after changing one.
 - `Directory.Build.rsp` (git-excluded) turns off Spectre mitigation for local
-  MSBuild until B3.
+  MSBuild until B3. Worktrees under `.claude/worktrees` exceed MSBuild's
+  path limit for node-pty; copy `node_modules/node-pty/build/Release` from
+  the main checkout instead.
 - `core.autocrlf=false`, `core.eol=lf` in the repo config.
 - `CLAUDE.md` is a hard link to `AGENTS.md` with `skip-worktree` until B5.
   Undo: `git update-index --no-skip-worktree CLAUDE.md && git checkout -- CLAUDE.md`.

@@ -10,3 +10,4 @@ swift --version
 toolchain_lib="$(swiftly use --print-location)/usr/lib"
 [ -n "$(tail -c1 ~/.profile)" ] && echo >> ~/.profile
 grep -q LINUX_SOURCEKIT_LIB_PATH ~/.profile || echo "export LINUX_SOURCEKIT_LIB_PATH=\"$toolchain_lib\"" >> ~/.profile
+sed -i "s|^\. '\(.*swiftly/env.sh\)'$|[ -n \"\${BASH_VERSION:-}\" ] \&\& . '\1'|" ~/.profile

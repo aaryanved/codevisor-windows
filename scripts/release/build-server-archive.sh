@@ -36,11 +36,14 @@ fi
 work_dir="$repo_root/dist/release/work/server-$target"
 runtime_dir="${prepared_runtime_dir:-$work_dir/runtime}"
 archive_name="codevisor-server-$target.tar.gz"
-archive_path="$output_dir/$archive_name"
 
 mkdir -p "$output_dir"
+if [[ "$target" == win32-* ]]; then
+  output_dir="$(cd "$output_dir" && pwd)"
+fi
+archive_path="$output_dir/$archive_name"
 if [[ -n "$prepared_runtime_dir" ]]; then
-  if [[ ! -x "$runtime_dir/bin/node" || ! -f "$runtime_dir/main.js" ]]; then
+  if [[ ! -x "$runtime_dir/bin/node" && ! -x "$runtime_dir/bin/node.exe" || ! -f "$runtime_dir/main.js" ]]; then
     echo "error: incomplete prepared runtime at $runtime_dir" >&2
     exit 1
   fi

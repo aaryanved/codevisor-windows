@@ -65,6 +65,13 @@ if [[ "$target" != "$host_target" ]]; then
   exit 1
 fi
 
+windows=""
+exe=""
+if [[ "$target" == win32-* ]]; then
+  windows=1
+  exe=".exe"
+fi
+
 rm -rf "$repo_root/apps/server/dist" "$repo_root/apps/server/tsconfig.tsbuildinfo"
 if [[ -n "${CODEVISOR_PREBUILT_SERVER_JS:-}" ]]; then
   "$script_dir/package-server-js.sh" --extract "$CODEVISOR_PREBUILT_SERVER_JS"
@@ -81,6 +88,7 @@ if [[ -z "$node_runtime" || ! -x "$node_runtime" ]]; then
   echo "error: a Node executable is required to package the Codevisor server runtime." >&2
   exit 1
 fi
+node_runtime="${node_runtime%"$exe"}$exe"
 node_runtime_dir="$(cd "$(dirname "$node_runtime")" && pwd)"
 
 if ! node_version="$("$node_runtime" --version 2>/dev/null)"; then
@@ -205,15 +213,17 @@ for manifest in "$repo_root"/apps/*/package.json "$repo_root"/packages/*/package
   fi
 done
 
-node_gyp="${CODEVISOR_NODE_GYP:-$repo_root/node_modules/.bin/node-gyp}"
+default_node_gyp="$repo_root/node_modules/.bin/node-gyp"
+[[ -z "$windows" ]] || default_node_gyp="$repo_root/node_modules/node-gyp/bin/node-gyp.js"
+node_gyp="${CODEVISOR_NODE_GYP:-$default_node_gyp}"
 if [[ ! -x "$node_gyp" ]]; then
   echo "error: node-gyp is required to build the packaged server runtime. Run bun install first or set CODEVISOR_NODE_GYP." >&2
   exit 1
 fi
 
 (cd "$runtime_dir" && PATH="$node_runtime_dir:$PATH" npm_config_node_gyp="$node_gyp" bun install --production --frozen-lockfile --filter '@codevisor/server' --filter './plugins/*' --linker hoisted)
-cp "$node_runtime" "$runtime_dir/bin/node"
-chmod +x "$runtime_dir/bin/node"
+cp "$node_runtime" "$runtime_dir/bin/node$exe"
+chmod +x "$runtime_dir/bin/node$exe"
 echo "Bundled $node_version from $node_runtime"
 
 find "$runtime_dir/apps/server/dist" "$runtime_dir/packages" "$runtime_dir/plugins" \
@@ -236,13 +246,20 @@ find "$runtime_dir/node_modules" -type f \
 rm -rf "$runtime_dir/node_modules/better-sqlite3/deps" \
   "$runtime_dir/node_modules/better-sqlite3/src"
 find "$runtime_dir/node_modules" -type d -name "obj.target" -prune -exec rm -rf {} +
+if [[ -n "$windows" ]]; then
+  find "$runtime_dir/node_modules" -type f -name "*.pdb" -delete
+fi
 rm -f "$runtime_dir"/node_modules/@jitl/quickjs-wasmfile-debug-*/dist/emscripten-module*
 
-mkdir -p "$runtime_dir/node_modules/@codevisor"
-for package_name in agent-runtime api cloud-client cloud-crypto db terminal; do
-  rm -f "$runtime_dir/node_modules/@codevisor/$package_name"
-  ln -s "../../packages/$package_name" "$runtime_dir/node_modules/@codevisor/$package_name"
-done
+if [[ -n "$windows" ]]; then
+  node "$script_dir/copy-package-links.mjs" "$runtime_dir"
+else
+  mkdir -p "$runtime_dir/node_modules/@codevisor"
+  for package_name in agent-runtime api cloud-client cloud-crypto db terminal; do
+    rm -f "$runtime_dir/node_modules/@codevisor/$package_name"
+    ln -s "../../packages/$package_name" "$runtime_dir/node_modules/@codevisor/$package_name"
+  done
+fi
 
 cp "$runtime_dir/apps/server/dist/"*.js "$runtime_dir/"
 cp "$runtime_dir/apps/server/dist/"*.d.ts "$runtime_dir/" 2>/dev/null || true
@@ -252,8 +269,25 @@ for subdir in "$runtime_dir/apps/server/dist"/*/; do
   cp -R "$subdir". "$runtime_dir/$subdir_name/"
 done
 
+write_windows_launcher() {
+  local name="$1" entry="$2"
+  printf '%s\r\n' \
+    '@echo off' \
+    'setlocal' \
+    'set "root=%~dp0.."' \
+    'set "node_bin=%CODEVISOR_NODE%"' \
+    'if not defined node_bin if exist "%root%\bin\node.exe" set "node_bin=%root%\bin\node.exe"' \
+    'if not defined node_bin set "node_bin=node"' \
+    "endlocal & \"%node_bin%\" \"%root%\\$entry\" %*" \
+    > "$runtime_dir/bin/$name.cmd"
+}
+
 write_launcher() {
   local name="$1" entry="$2"
+  if [[ -n "$windows" ]]; then
+    write_windows_launcher "$name" "$entry"
+    return
+  fi
   cat > "$runtime_dir/bin/$name" <<EOF
 #!/usr/bin/env bash
 set -euo pipefail
@@ -276,8 +310,10 @@ write_launcher codevisor-server main.js
 write_launcher codevisor-terminal-proxy terminal-proxy.js
 write_launcher codevisor cli.js
 
-chmod +x "$runtime_dir/bin/codevisor-server" "$runtime_dir/bin/codevisor-terminal-proxy" \
-  "$runtime_dir/bin/codevisor"
+if [[ -z "$windows" ]]; then
+  chmod +x "$runtime_dir/bin/codevisor-server" "$runtime_dir/bin/codevisor-terminal-proxy" \
+    "$runtime_dir/bin/codevisor"
+fi
 printf "%s\n" "$version" > "$runtime_dir/VERSION"
 printf "%s\n" "$target" > "$runtime_dir/TARGET"
 build_number="${CODEVISOR_BUILD_NUMBER:-${GITHUB_RUN_NUMBER:-1}}"
@@ -289,10 +325,11 @@ runtime_root="$(cd "$runtime_dir" && pwd -P)"
 (
   cd /
   env -u CODEVISOR_LINEAR_OAUTH_CLIENT_FILE -u CODEVISOR_SENTRY_OAUTH_CLIENT_FILE -u CODEVISOR_DEV_INSTANCE_ID \
-    CODEVISOR_SMOKE_RUNTIME="$runtime_root" "$runtime_root/bin/node" --input-type=module -e '
+    CODEVISOR_SMOKE_RUNTIME="$runtime_root" "$runtime_root/bin/node$exe" --input-type=module -e '
     const { existsSync } = await import("node:fs")
     const { pathToFileURL } = await import("node:url")
-    const runtime = process.env.CODEVISOR_SMOKE_RUNTIME
+    const { resolve } = await import("node:path")
+    const runtime = resolve(process.env.CODEVISOR_SMOKE_RUNTIME)
     const relay = await import(
       pathToFileURL(`${runtime}/packages/automation/dist/browser-extension-relay.js`)
     )

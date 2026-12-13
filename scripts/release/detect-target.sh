@@ -17,6 +17,9 @@ case "$os:$arch" in
   Linux:aarch64 | Linux:arm64)
     echo "linux-arm64"
     ;;
+  MINGW*:x86_64 | MSYS*:x86_64)
+    echo "win32-x64"
+    ;;
   *)
     echo "unsupported target: $os $arch" >&2
     exit 1

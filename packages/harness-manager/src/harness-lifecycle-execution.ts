@@ -11,7 +11,7 @@ import { applyAppBundleSwap, isNewerVersion } from "@codevisor/updater"
 
 import type { HarnessLifecycleCore } from "./harness-lifecycle-core.js"
 import type { HarnessUpdateDetection } from "./harness-lifecycle-detection.js"
-import { installCommand, METHOD_PREFERENCE, run } from "./harness-lifecycle-support.js"
+import { installCommand, METHOD_PREFERENCE, run, runsOn } from "./harness-lifecycle-support.js"
 import type { HarnessLifecycleManagerConfig, LifecycleProcess } from "./harness-lifecycle-types.js"
 
 export interface RunOperationOptions {
@@ -61,7 +61,7 @@ export const makeHarnessOperationRunner = (
   const resolveInstallMethods = async (
     definition: HarnessDefinition
   ): Promise<ReadonlyArray<HarnessInstallMethod>> => {
-    const specs = definition.installMethods ?? []
+    const specs = (definition.installMethods ?? []).filter((spec) => runsOn(platform, spec))
     if (specs.length === 0) return []
 
     const env = await resolveEnv()

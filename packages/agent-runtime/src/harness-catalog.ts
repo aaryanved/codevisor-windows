@@ -151,6 +151,7 @@ export const harnessCatalog: ReadonlyArray<HarnessDefinition> = [
     detectBinaries: ["cursor-agent"],
     id: "cursor",
     installHint: "curl https://cursor.com/install -fsS | bash",
+    windowsInstallHint: "irm 'https://cursor.com/install?win32=true' | iex",
     installMethods: [{ command: "curl https://cursor.com/install -fsS | bash", kind: "curl" }],
     launch: {
       args: ["--force", "--sandbox", "disabled", "acp"],

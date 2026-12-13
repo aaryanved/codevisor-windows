@@ -9,6 +9,7 @@ import { sessionGuardFor } from "./bot-session-guard.js"
 import { harnessCatalog } from "./harness-catalog.js"
 import type { HarnessDefinition } from "./harness-definition-types.js"
 import { inspectHarnessSession } from "./inspect-harness.js"
+import { installHintOn } from "./install-hint.js"
 import { placeConfigValue } from "./model-selection.js"
 import { adapterPromise, runtimeEffect } from "./types.js"
 import { unavailableUsageLimits } from "./usage-limits.js"
@@ -42,6 +43,7 @@ export {
   locateHarnessBinary
 } from "./executable-locator.js"
 export {
+  commandPrompt,
   launchCommand,
   launchTarget,
   needsCommandPrompt,
@@ -83,6 +85,7 @@ export const makeAgentRuntime = (config: AgentRuntimeConfig = {}): AgentRuntimeS
     catalog: harnessCatalog,
     discoverHarnesses: Effect.sync(() =>
       harnessCatalog.map((definition) => {
+        const installHint = installHintOn(process.platform, definition)
         let readiness = readinessOf(definition)
         if (readiness.state === "ready") {
           const path = locateHarnessBinary(definition)
@@ -104,7 +107,7 @@ export const makeAgentRuntime = (config: AgentRuntimeConfig = {}): AgentRuntimeS
             definition.launch?.kind === "npx" ? ("npx" as const) : ("executable" as const),
           enabled: true,
           readiness,
-          ...(definition.installHint === undefined ? {} : { installHint: definition.installHint })
+          ...(installHint === undefined ? {} : { installHint })
         }
       })
     ),

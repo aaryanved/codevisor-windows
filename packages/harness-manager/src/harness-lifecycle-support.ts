@@ -2,7 +2,7 @@ import { execFile, spawn } from "node:child_process"
 import { join } from "node:path"
 import { promisify } from "node:util"
 
-import type { HarnessInstallMethodSpec } from "@codevisor/agent-runtime"
+import { commandPrompt, type HarnessInstallMethodSpec } from "@codevisor/agent-runtime"
 import { Effect } from "effect"
 
 import type { LifecycleProcess } from "./harness-lifecycle-types.js"
@@ -22,6 +22,9 @@ export const METHOD_PREFERENCE: ReadonlyArray<HarnessInstallMethodSpec["kind"]> 
   "npm",
   "uv"
 ]
+
+export const runsOn = (platform: NodeJS.Platform, spec: HarnessInstallMethodSpec): boolean =>
+  platform !== "win32" || spec.kind === "npm" || spec.kind === "uv"
 
 export const installCommand = (spec: HarnessInstallMethodSpec): string => {
   switch (spec.kind) {
@@ -55,13 +58,21 @@ export const upgradeCommand = (spec: HarnessInstallMethodSpec): string => {
   }
 }
 
-export const defaultSpawnShell = (command: string, env: NodeJS.ProcessEnv): LifecycleProcess => {
+const spawnCommand = (command: string, env: NodeJS.ProcessEnv) => {
+  if (process.platform === "win32") {
+    return spawn(commandPrompt(env), ["/d", "/e:ON", "/v:OFF", "/s", "/c", `"${command}"`], {
+      env,
+      stdio: ["ignore", "pipe", "pipe"],
+      windowsHide: true,
+      windowsVerbatimArguments: true
+    })
+  }
   const shell = env.SHELL !== undefined && env.SHELL !== "" ? env.SHELL : "/bin/sh"
-  const child = spawn(shell, ["-lc", command], {
-    detached: process.platform !== "win32",
-    env,
-    stdio: ["ignore", "pipe", "pipe"]
-  })
+  return spawn(shell, ["-lc", command], { detached: true, env, stdio: ["ignore", "pipe", "pipe"] })
+}
+
+export const defaultSpawnShell = (command: string, env: NodeJS.ProcessEnv): LifecycleProcess => {
+  const child = spawnCommand(command, env)
   const outputListeners = new Set<(data: string) => void>()
   const exitListeners = new Set<(exitCode: number | undefined) => void>()
   const forward = (chunk: unknown): void => {

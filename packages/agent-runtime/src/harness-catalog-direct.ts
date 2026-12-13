@@ -123,6 +123,7 @@ export const museCodeHarness: HarnessDefinition = {
   fallbackPaths: ["~/.local/bin/muse"],
   id: "muse-code",
   installHint: "curl -fsSL https://dev.meta.ai/install.sh | sh",
+  windowsInstallHint: "irm https://dev.meta.ai/install.ps1 | iex",
   installMethods: [{ command: "curl -fsSL https://dev.meta.ai/install.sh | sh", kind: "curl" }],
   name: "Muse Code",
   provider: "muse",
@@ -144,6 +145,7 @@ export const antigravityHarness: HarnessDefinition = {
   fallbackPaths: ["~/.local/bin/agy"],
   id: "antigravity",
   installHint: "curl -fsSL https://antigravity.google/cli/install.sh | bash",
+  windowsInstallHint: "irm https://antigravity.google/cli/install.ps1 | iex",
   installMethods: [
     { command: "curl -fsSL https://antigravity.google/cli/install.sh | bash", kind: "curl" }
   ],

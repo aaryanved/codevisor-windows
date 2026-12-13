@@ -65,14 +65,16 @@ const npmShim = (path: string, files: WindowsFiles): NpmShim | undefined => {
   }
 }
 
+export const commandPrompt = (env: NodeJS.ProcessEnv): string =>
+  windowsVariable(env, "COMSPEC") ??
+  win32.join(windowsVariable(env, "SYSTEMROOT") ?? "C:\\Windows", "System32", "cmd.exe")
+
 const commandPromptLaunch = (
   command: string,
   args: ReadonlyArray<string>,
   env: NodeJS.ProcessEnv
 ): LaunchCommand => ({
-  command:
-    windowsVariable(env, "COMSPEC") ??
-    win32.join(windowsVariable(env, "SYSTEMROOT") ?? "C:\\Windows", "System32", "cmd.exe"),
+  command: commandPrompt(env),
   args: ["/d", "/e:ON", "/v:OFF", "/c", `"${[command, ...args].map(quoted).join(" ")}"`],
   options: { windowsVerbatimArguments: true }
 })

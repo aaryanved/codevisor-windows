@@ -64,7 +64,7 @@ describe("@codevisor/agent-runtime", () => {
       state: "unavailable"
     })
     expect(harnesses.find((harness) => harness.id === "claude-code")?.installHint).toContain(
-      "claude.ai/install.sh"
+      process.platform === "win32" ? "npm install -g" : "claude.ai/install.sh"
     )
     expect(harnesses.find((harness) => harness.id === "pi")?.installHint).toBe(
       "npm install -g @earendil-works/pi-coding-agent"

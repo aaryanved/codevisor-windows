@@ -116,6 +116,7 @@ export interface HarnessDefinition {
   readonly launch?: HarnessLaunch
   readonly disabledReason?: string
   readonly installHint?: string
+  readonly windowsInstallHint?: string
   readonly installMethods?: ReadonlyArray<HarnessInstallMethodSpec>
   readonly update?: {
     readonly sources: ReadonlyArray<HarnessUpdateSource>

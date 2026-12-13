@@ -11,6 +11,7 @@ import {
   appBundlePath,
   installCommand,
   run,
+  runsOn,
   sparkleFeedUrl,
   upgradeCommand
 } from "./harness-lifecycle-support.js"
@@ -132,8 +133,9 @@ export const makeHarnessUpdates = (
           detectedBrew === undefined
             ? (definition.installMethods ?? []).find(
                 (candidate) =>
+                  runsOn(platform, candidate) &&
                   candidate.kind ===
-                  (origin === "brew" || origin === "curl" || origin === "uv" ? origin : "npm")
+                    (origin === "brew" || origin === "curl" || origin === "uv" ? origin : "npm")
               )
             : { cask: detectedBrew.cask, formula: detectedBrew.formula, kind: "brew" }
         if (spec === undefined)

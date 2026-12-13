@@ -28,6 +28,7 @@ describe("catalog installation routes", () => {
     const lifecycle = makeHarnessLifecycleManager({
       agents: agentsStub([definition("codex")], []),
       db: await makeDb(),
+      platform: "darwin",
       resolveEnv: async () => ({ PATH: makeBinDir(["curl"]) })
     })
     expect(await installMethodsFor(lifecycle, "codex")).toContainEqual({
@@ -44,6 +45,7 @@ describe("catalog installation routes", () => {
     const lifecycle = makeHarnessLifecycleManager({
       agents: agentsStub([definition("opencode")], []),
       db: await makeDb(),
+      platform: "darwin",
       resolveEnv: async () => ({ PATH: makeBinDir(["brew", "curl", "npm"]) })
     })
     const methods = await installMethodsFor(lifecycle, "opencode")
@@ -138,6 +140,7 @@ describe("catalog installation routes", () => {
       agents: agentsStub([definition(id)], [harness(id, path, "1.0.0")]),
       db: await makeDb(),
       home: "/Users/dev",
+      platform: "darwin",
       realpath: (p) => p,
       resolveEnv: async () => ({ PATH: makeBinDir(["brew", "uv", "npm", "curl"]) }),
       fetchImpl: async () => jsonResponse({}, 404),

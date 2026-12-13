@@ -30,6 +30,7 @@ describe("harness lifecycle install/update execution", () => {
     const lifecycle = makeHarnessLifecycleManager({
       agents: agentsStub([installableDefinition], []),
       db,
+      platform: "darwin",
       resolveEnv: async () => ({ PATH: bin })
     })
     const methods = await installMethodsFor(lifecycle, "fake-cli")
@@ -76,6 +77,7 @@ describe("harness lifecycle install/update execution", () => {
         status: 404,
         text: async () => ""
       }),
+      platform: "darwin",
       resolveEnv: async () => ({ PATH: bin }),
       spawnShell,
       terminal

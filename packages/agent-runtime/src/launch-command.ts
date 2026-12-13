@@ -9,7 +9,7 @@ import {
   type WindowsFiles
 } from "./windows-command-shims.js"
 
-export type { LaunchCommand } from "./windows-command-shims.js"
+export { commandPrompt, type LaunchCommand } from "./windows-command-shims.js"
 
 export const launchCommand = (
   command: string,

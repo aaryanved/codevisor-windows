@@ -32,14 +32,22 @@ const output: RuntimeEvent = {
   payload: { text: "crash check" }
 }
 
-const crashWhileSaving = (args: ReadonlyArray<string>): NodeJS.Signals | null => {
+const killed =
+  process.platform === "win32" ? { signal: null, status: 1 } : { signal: "SIGKILL", status: null }
+
+const crashWhileSaving = (args: ReadonlyArray<string>) => {
   const scripts = mkdtempSync(join(tmpdir(), "event-crash-script-"))
   onTestFinished(() => rmSync(scripts, { recursive: true, force: true }))
   const script = join(scripts, "save.mjs")
   writeFileSync(script, savingScript)
   const dbUrl = import.meta.resolve("@codevisor/db")
   const effectUrl = import.meta.resolve("effect")
-  return spawnSync(process.execPath, [script, dbUrl, effectUrl, ...args]).signal
+  const { signal, status, stderr } = spawnSync(
+    process.execPath,
+    [script, dbUrl, effectUrl, ...args],
+    { encoding: "utf8" }
+  )
+  return { signal, status, stderr }
 }
 
 describe("a server crash while saving a runner event", () => {
@@ -69,13 +77,13 @@ describe("a server crash while saving a runner event", () => {
           .length
       }
 
-      const signal = crashWhileSaving([
+      const crashed = crashWhileSaving([
         join(databaseDir, "codevisor.sqlite"),
         journal,
         session.id,
         crash
       ])
-      expect(signal).toBe("SIGKILL")
+      expect(crashed).toEqual({ ...killed, stderr: "" })
       expect(await saved()).toBe(survived)
 
       const runner = startRunner({

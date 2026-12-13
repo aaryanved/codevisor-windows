@@ -129,7 +129,7 @@ const connectedPair = async (path: string): Promise<Socket> => {
   return socket
 }
 
-describe("the runner's connection to the server", () => {
+describe.runIf(process.platform !== "win32")("the runner's connection to the server", () => {
   it("would be caught if a child process could see it", async () => {
     const { root, reports } = workspace()
     const socket = await connectedPair(join(root, "pair"))

@@ -103,6 +103,7 @@ const makeDeps = (): CliDeps => ({
   sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
   env: process.env,
   isRoot: process.getuid?.() === 0,
+  platform: process.platform,
   installedVersion: () => bundledVersion(),
   dataDir: resolveDataDir(),
   logsDir: resolveLogsDir(),

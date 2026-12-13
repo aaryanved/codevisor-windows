@@ -28,6 +28,7 @@ export interface CliDeps {
   readonly sleep: (ms: number) => Promise<void>
   readonly env: Readonly<Record<string, string | undefined>>
   readonly isRoot: boolean
+  readonly platform: NodeJS.Platform
   readonly installedVersion: () => string | undefined
   readonly dataDir: string
   readonly logsDir: string
@@ -208,6 +209,18 @@ const spawnPidfileServer = async (deps: CliDeps, pinned: number | undefined): Pr
   return 0
 }
 
+const requestStop = async (deps: CliDeps, pid: number, port: number): Promise<void> => {
+  if (deps.platform === "win32" && (await shutdownAccepted(deps, pid, port))) return
+  deps.signal(pid, "SIGTERM")
+}
+
+const shutdownAccepted = async (deps: CliDeps, pid: number, port: number): Promise<boolean> => {
+  const health = await deps.fetchJson(`${baseUrl(port)}/v1/health`)
+  if (field(health?.body, "processId") !== pid) return false
+  const response = await deps.fetchJson(`${baseUrl(port)}/v1/shutdown`, { method: "POST" })
+  return response?.status === 202
+}
+
 export const stopCommand = async (deps: CliDeps, options: CommandOptions = {}): Promise<number> => {
   const service = await detectServiceManager(deps)
   if (service.kind !== "pidfile") {
@@ -217,7 +230,7 @@ export const stopCommand = async (deps: CliDeps, options: CommandOptions = {}): 
   const port = await resolvePort(deps, options.port, service)
   const pid = readPid(deps)
   if (pid !== undefined && deps.processAlive(pid)) {
-    deps.signal(pid, "SIGTERM")
+    await requestStop(deps, pid, port)
     if (!(await waitFor(deps, 20, () => Promise.resolve(!deps.processAlive(pid))))) {
       deps.error(`Server (pid ${pid}) did not exit after SIGTERM`)
       return 1

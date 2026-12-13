@@ -19,6 +19,7 @@ export interface FakeOptions {
   readonly alivePids?: ReadonlyArray<number>
   readonly killStopsPid?: boolean
   readonly isRoot?: boolean
+  readonly platform?: NodeJS.Platform
   readonly env?: Record<string, string | undefined>
   readonly installedVersion?: string
   readonly interactiveExit?: number
@@ -74,6 +75,7 @@ export const makeWorld = (options: FakeOptions = {}): FakeWorld => {
     sleep: () => Promise.resolve(),
     env: options.env ?? {},
     isRoot: options.isRoot ?? false,
+    platform: options.platform ?? "linux",
     installedVersion: () => options.installedVersion,
     dataDir: "/home/user/.codevisor/data",
     logsDir: "/home/user/.codevisor/logs",

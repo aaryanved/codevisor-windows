@@ -209,6 +209,54 @@ describe("codevisor CLI support", () => {
     expect(world.errors[0]).toContain("did not exit")
   })
 
+  it("asks a pidfile server on Windows to shut down instead of killing it", async () => {
+    const shutdown = `POST http://127.0.0.1:${DEFAULT_PORT}/v1/shutdown`
+    const pidFile = "/home/user/.codevisor/data/server.pid"
+    const running = { status: 200, body: { ok: true, processId: 557 } }
+    const world = makeWorld({
+      platform: "win32",
+      files: { [pidFile]: "557\n" },
+      http: { [health(DEFAULT_PORT)]: [running], [shutdown]: [{ status: 202 }] }
+    })
+    const alive = [true, true, false]
+    const deps = { ...world.deps, processAlive: () => alive.shift() ?? false }
+    expect(await stopCommand(deps)).toBe(0)
+    expect(world.httpCalls(shutdown)).toBe(1)
+    expect(world.signals).toEqual([])
+    expect(world.files.has(pidFile)).toBe(false)
+  })
+
+  it.each([
+    ["isn't answering", undefined],
+    ["belongs to another server", { status: 200, body: { ok: true, processId: 1 } }]
+  ])("ends a pidfile server on Windows when its port %s", async (_when, response) => {
+    const world = makeWorld({
+      platform: "win32",
+      files: { "/home/user/.codevisor/data/server.pid": "558\n" },
+      alivePids: [558],
+      http: { [health(DEFAULT_PORT)]: [response] }
+    })
+    expect(await stopCommand(world.deps)).toBe(0)
+    expect(world.httpCalls(`POST http://127.0.0.1:${DEFAULT_PORT}/v1/shutdown`)).toBe(0)
+    expect(world.signals).toEqual([{ pid: 558, signal: "SIGTERM" }])
+  })
+
+  it("ends a pidfile server on Windows that is still starting", async () => {
+    const shutdown = `POST http://127.0.0.1:${DEFAULT_PORT}/v1/shutdown`
+    const world = makeWorld({
+      platform: "win32",
+      files: { "/home/user/.codevisor/data/server.pid": "559\n" },
+      alivePids: [559],
+      http: {
+        [health(DEFAULT_PORT)]: [{ status: 200, body: { ok: false, processId: 559 } }],
+        [shutdown]: [{ status: 503 }]
+      }
+    })
+    expect(await stopCommand(world.deps)).toBe(0)
+    expect(world.httpCalls(shutdown)).toBe(1)
+    expect(world.signals).toEqual([{ pid: 559, signal: "SIGTERM" }])
+  })
+
   it("falls back to POST /v1/shutdown for unmanaged healthy servers", async () => {
     const world = makeWorld({
       http: {

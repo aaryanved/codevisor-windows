@@ -62,6 +62,7 @@ const makeWorld = (
     },
     env: options.env ?? {},
     isRoot: false,
+    platform: "linux",
     installedVersion: () => undefined,
     dataDir: "/home/user/.codevisor/data",
     logsDir: "/home/user/.codevisor/logs",

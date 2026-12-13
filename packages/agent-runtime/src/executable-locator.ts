@@ -1,7 +1,7 @@
 import { accessSync, constants, statSync } from "node:fs"
 
 import type { HarnessDefinition, ProviderEnvironment } from "./types.js"
-import { locateWindowsExecutable } from "./windows-executables.js"
+import { locateWindowsExecutable, locateWindowsExecutables } from "./windows-executables.js"
 
 export const locateExecutableOnPath = (
   name: string,
@@ -33,7 +33,12 @@ export const locateExecutableOnPath = (
   return undefined
 }
 
-const isFile = (path: string): boolean => {
+export const locateExecutablesOnWindows = (
+  name: string,
+  env: NodeJS.ProcessEnv
+): ReadonlyArray<string> => locateWindowsExecutables(name, env, isFile)
+
+export const isFile = (path: string): boolean => {
   try {
     return statSync(path).isFile()
   } catch {

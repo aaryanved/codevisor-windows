@@ -36,7 +36,17 @@ export { makeFlagSupport, TRUSTED_LAUNCH, trustArgs } from "./trusted-launch.js"
 export { BOT_GOAL_REFUSAL, BOT_PLAN_MODE_REFUSAL, isPlanModeId } from "./bot-session-guard.js"
 export * from "./agent-runtime-types.js"
 export { harnessCatalog, OPENCODE_INSTALL_PATH } from "./harness-catalog.js"
-export { locateExecutableOnPath, locateHarnessBinary } from "./executable-locator.js"
+export {
+  locateExecutableOnPath,
+  locateExecutablesOnWindows,
+  locateHarnessBinary
+} from "./executable-locator.js"
+export {
+  launchCommand,
+  launchTarget,
+  needsCommandPrompt,
+  type LaunchCommand
+} from "./launch-command.js"
 export { binaryIdentity, makeVersionProber } from "./version-probe.js"
 export type { VersionProbeOptions, VersionProber, VersionProberOptions } from "./version-probe.js"
 export { clampFailureDetail, summarizeProcessFailure } from "./process-failure.js"

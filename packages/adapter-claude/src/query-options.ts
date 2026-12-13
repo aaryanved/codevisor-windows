@@ -1,6 +1,7 @@
 import type { Options as ClaudeOptions } from "@anthropic-ai/claude-agent-sdk"
 import type { ToolGatewayConfig } from "@codevisor/agent-runtime"
 
+import { claudeExecutable } from "./claude-executable.js"
 import { claudeSessionHooks } from "./session-hooks.js"
 import type { CurrentSession } from "./session.js"
 import { claudeToolPermission } from "./tool-permission.js"
@@ -28,7 +29,7 @@ export const claudeQueryOptions = (launch: QueryLaunch): ClaudeOptions => ({
   cwd: launch.cwd,
   env: { ...launch.env, CLAUDE_CODE_EMIT_SESSION_STATE_EVENTS: "1" },
   includePartialMessages: true,
-  pathToClaudeCodeExecutable: launch.claudePath,
+  ...claudeExecutable(launch.claudePath),
   systemPrompt: { type: "preset", preset: "claude_code" },
   disallowedTools: disallowedToolsFor(launch),
   ...gatewayMcpOptions(launch.toolGateway),

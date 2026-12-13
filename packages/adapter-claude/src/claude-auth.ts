@@ -1,5 +1,6 @@
 import { query, type SDKUserMessage } from "@anthropic-ai/claude-agent-sdk"
 
+import { claudeExecutable } from "./claude-executable.js"
 import { isRecord } from "./internal.js"
 
 export interface ClaudeAuthClient {
@@ -42,7 +43,7 @@ export const spawnClaudeAuthClient = (spawn: ClaudeAuthSpawn): ClaudeAuthClient 
     options: {
       cwd: spawn.cwd,
       env: spawn.env,
-      pathToClaudeCodeExecutable: spawn.claudePath
+      ...claudeExecutable(spawn.claudePath)
     }
   })
   if (!isClaudeAuthControl(control)) throw new Error("Claude does not support signing in")

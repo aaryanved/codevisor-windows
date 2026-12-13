@@ -7,6 +7,7 @@ import * as acp from "@agentclientprotocol/sdk"
 import {
   adapterPromise,
   answersIfDefined,
+  launchCommand,
   questionIdFirstPayloads,
   questionReplyText,
   skillsUpdateEvent,
@@ -79,7 +80,9 @@ export const makeStdioAcpConnectorWithOptions = (
 ): AcpConnector => ({
   connect: (request, emit) =>
     adapterPromise("connect", async () => {
-      const child = spawn(request.command, [...request.args], {
+      const launch = launchCommand(request.command, request.args, request.env)
+      const child = spawn(launch.command, launch.args, {
+        ...launch.options,
         cwd: request.cwd,
         detached: process.platform !== "win32",
         env: request.env,

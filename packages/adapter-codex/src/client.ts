@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process"
 
-import { childStdioEndpoint, makeNdjsonTransport } from "@codevisor/agent-runtime"
+import { childStdioEndpoint, launchCommand, makeNdjsonTransport } from "@codevisor/agent-runtime"
 import type { NdjsonTransport } from "@codevisor/agent-runtime"
 import {
   processIdentity,
@@ -41,7 +41,7 @@ interface Pending {
 
 /* v8 ignore start */
 export const spawnCodexClient: CodexConnector = async (request) => {
-  const child = spawn(
+  const launch = launchCommand(
     request.command,
     [
       "app-server",
@@ -51,13 +51,15 @@ export const spawnCodexClient: CodexConnector = async (request) => {
       "features.default_mode_request_user_input=true",
       ...(request.disabledFeatures ?? []).flatMap((feature) => ["-c", `features.${feature}=false`])
     ],
-    {
-      cwd: request.cwd,
-      env: request.env,
-      detached: process.platform !== "win32",
-      stdio: ["pipe", "pipe", "pipe"]
-    }
+    request.env
   )
+  const child = spawn(launch.command, launch.args, {
+    ...launch.options,
+    cwd: request.cwd,
+    env: request.env,
+    detached: process.platform !== "win32",
+    stdio: ["pipe", "pipe", "pipe"]
+  })
   await new Promise<void>((resolve, reject) => {
     child.once("spawn", () => resolve())
     child.once("error", reject)

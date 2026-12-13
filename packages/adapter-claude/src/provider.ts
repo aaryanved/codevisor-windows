@@ -9,6 +9,7 @@ import {
 import {
   adapterPromise,
   adapterSession,
+  launchCommand,
   listClaudeAgentSessions,
   preferHarnessSessionTitles,
   type AgentProvider,
@@ -235,7 +236,9 @@ const withQueuedMessageCancel = (q: ReturnType<typeof sdkQuery>): ClaudeQuery =>
 
 const runClaudeVersion = (claudePath: string): Promise<string> =>
   new Promise((resolvePromise, rejectPromise) => {
-    execFile(claudePath, ["--version"], { timeout: 5000 }, (error, stdout) => {
+    const launch = launchCommand(claudePath, ["--version"], process.env)
+    const options = { ...launch.options, timeout: 5000 }
+    execFile(launch.command, launch.args, options, (error, stdout) => {
       if (error !== null) {
         rejectPromise(new Error(`claude --version failed: ${error.message}`))
         return

@@ -2,7 +2,12 @@ import { execFileSync } from "node:child_process"
 import { accessSync, constants, statSync } from "node:fs"
 import { delimiter, join } from "node:path"
 
-import { binaryIdentity, OPENCODE_INSTALL_PATH } from "@codevisor/agent-runtime"
+import {
+  binaryIdentity,
+  launchCommand,
+  locateExecutablesOnWindows,
+  OPENCODE_INSTALL_PATH
+} from "@codevisor/agent-runtime"
 
 export interface OpenCodeBinaryDeps {
   readonly candidates?: (env: NodeJS.ProcessEnv) => ReadonlyArray<string>
@@ -20,6 +25,11 @@ const executable = (path: string): boolean => {
 }
 
 const defaultCandidates = (env: NodeJS.ProcessEnv): ReadonlyArray<string> => {
+  if (process.platform === "win32") {
+    return ["opencode", OPENCODE_INSTALL_PATH].flatMap((name) =>
+      locateExecutablesOnWindows(name, env)
+    )
+  }
   const onPath = (env.PATH ?? "").split(delimiter).flatMap((directory) => {
     const path = join(directory, "opencode")
     return directory.length > 0 && executable(path) ? [path] : []
@@ -42,7 +52,12 @@ const defaultReadVersion = (path: string): string | undefined => {
   }
   let output: string | undefined
   try {
-    output = execFileSync(path, ["--version"], { encoding: "utf8", timeout: 5_000 })
+    const launch = launchCommand(path, ["--version"], process.env)
+    output = execFileSync(launch.command, launch.args, {
+      ...launch.options,
+      encoding: "utf8",
+      timeout: 5_000
+    })
   } catch {
     output = undefined
   }

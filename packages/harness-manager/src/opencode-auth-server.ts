@@ -2,6 +2,8 @@ import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process"
 import { randomBytes } from "node:crypto"
 import { readFile } from "node:fs/promises"
 
+import { launchCommand } from "@codevisor/agent-runtime"
+
 import { errnoCode, optionalString, parseJsonRecord, recordOrEmpty } from "./json-values.js"
 
 export interface OpenCodeProfile {
@@ -75,19 +77,21 @@ export const stopChild = (child: ChildProcessWithoutNullStreams): Promise<void> 
 
 export const startServer = async (profile: OpenCodeProfile): Promise<OpenCodeServer> => {
   const password = randomBytes(24).toString("base64url")
-  const child = spawn(
+  const launch = launchCommand(
     profile.command,
     ["serve", "--hostname", "127.0.0.1", "--port", "0", "--no-mdns"],
-    {
-      cwd: profile.cwd,
-      env: {
-        ...profile.env,
-        OPENCODE_DB: ":memory:",
-        OPENCODE_SERVER_PASSWORD: password
-      },
-      stdio: ["pipe", "pipe", "pipe"]
-    }
+    profile.env
   )
+  const child = spawn(launch.command, launch.args, {
+    ...launch.options,
+    cwd: profile.cwd,
+    env: {
+      ...profile.env,
+      OPENCODE_DB: ":memory:",
+      OPENCODE_SERVER_PASSWORD: password
+    },
+    stdio: ["pipe", "pipe", "pipe"]
+  })
   child.stdout.setEncoding("utf8")
   child.stderr.setEncoding("utf8")
   let output = ""

@@ -4,22 +4,25 @@ export const locateWindowsExecutable = (
   name: string,
   env: NodeJS.ProcessEnv,
   isFile: (path: string) => boolean
-): string | undefined => {
+): string | undefined => locateWindowsExecutables(name, env, isFile)[0]
+
+export const locateWindowsExecutables = (
+  name: string,
+  env: NodeJS.ProcessEnv,
+  isFile: (path: string) => boolean
+): ReadonlyArray<string> =>
+  locationsOf(name, env).flatMap((path) => launchable(path).find(isFile) ?? [])
+
+const locationsOf = (name: string, env: NodeJS.ProcessEnv): ReadonlyArray<string> => {
   if (name.startsWith("~/")) {
     const home = windowsVariable(env, "USERPROFILE") ?? windowsVariable(env, "HOME")
-    if (home === undefined) return undefined
-    return launchable(win32.join(home, name.slice(2))).find(isFile)
+    return home === undefined ? [] : [win32.join(home, name.slice(2))]
   }
-  if (win32.isAbsolute(name)) return launchable(name).find(isFile)
-
-  for (const directory of searchDirectories(env)) {
-    const found = launchable(win32.join(directory, name)).find(isFile)
-    if (found !== undefined) return found
-  }
-  return undefined
+  if (win32.isAbsolute(name)) return [name]
+  return searchDirectories(env).map((directory) => win32.join(directory, name))
 }
 
-const launchableExtensions = [".com", ".exe"]
+const launchableExtensions = [".com", ".exe", ".bat", ".cmd"]
 
 const launchable = (path: string): ReadonlyArray<string> =>
   launchableExtensions.includes(win32.extname(path).toLowerCase())
@@ -32,7 +35,7 @@ const searchDirectories = (env: NodeJS.ProcessEnv): ReadonlyArray<string> =>
     .map((directory) => directory.trim().replace(/^"(.*)"$/, "$1"))
     .filter((directory) => directory.length > 0)
 
-const windowsVariable = (env: NodeJS.ProcessEnv, name: string): string | undefined => {
+export const windowsVariable = (env: NodeJS.ProcessEnv, name: string): string | undefined => {
   const key = Object.keys(env)
     .toSorted()
     .find((candidate) => candidate.toUpperCase() === name)

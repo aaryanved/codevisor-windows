@@ -2,6 +2,7 @@ import { spawn } from "node:child_process"
 import { randomBytes } from "node:crypto"
 import type { EventEmitter } from "node:events"
 
+import { launchCommand } from "@codevisor/agent-runtime"
 import { isPlainRecord } from "@codevisor/api"
 
 import { serverSentEvents } from "./event-stream.js"
@@ -54,8 +55,18 @@ const READY_POLL_MS = 250
 const STOP_GRACE_MS = 1_000
 const OUTPUT_LIMIT = 16_384
 
-const spawnOpenCode: NonNullable<OpenCodeServerOptions["spawnChild"]> = (command, args, options) =>
-  spawn(command, [...args], { ...options, stdio: ["pipe", "pipe", "pipe"] })
+const spawnOpenCode: NonNullable<OpenCodeServerOptions["spawnChild"]> = (
+  command,
+  args,
+  options
+) => {
+  const launch = launchCommand(command, args, options.env)
+  return spawn(launch.command, launch.args, {
+    ...launch.options,
+    ...options,
+    stdio: ["pipe", "pipe", "pipe"]
+  })
+}
 
 const delay = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms).unref())
 

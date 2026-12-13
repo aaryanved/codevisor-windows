@@ -1,8 +1,12 @@
 import { execFileSync } from "node:child_process"
 
+import { launchCommand } from "@codevisor/agent-runtime"
+
 export const readCodexVersion = (command: string, env: NodeJS.ProcessEnv): string | undefined => {
   try {
-    const output = execFileSync(command, ["--version"], {
+    const launch = launchCommand(command, ["--version"], env)
+    const output = execFileSync(launch.command, launch.args, {
+      ...launch.options,
       encoding: "utf8",
       env,
       timeout: 1000

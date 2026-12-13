@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process"
 
-import { childStdioEndpoint, makeNdjsonTransport } from "@codevisor/agent-runtime"
+import { childStdioEndpoint, launchCommand, makeNdjsonTransport } from "@codevisor/agent-runtime"
 import type { NdjsonTransport } from "@codevisor/agent-runtime"
 import { isRecord } from "@codevisor/api"
 import {
@@ -29,7 +29,9 @@ export type PiConnector = (request: PiSpawnRequest) => Promise<PiClient>
 
 /* v8 ignore start */
 export const spawnPiClient: PiConnector = async (request) => {
-  const child = spawn(request.command, ["--mode", "rpc", ...request.args], {
+  const launch = launchCommand(request.command, ["--mode", "rpc", ...request.args], request.env)
+  const child = spawn(launch.command, launch.args, {
+    ...launch.options,
     cwd: request.cwd,
     env: request.env,
     detached: process.platform !== "win32",

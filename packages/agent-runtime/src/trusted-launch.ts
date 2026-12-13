@@ -2,6 +2,7 @@ import { execFile } from "node:child_process"
 import { homedir } from "node:os"
 
 import type { TrustFlag } from "./harness-definition-types.js"
+import { launchCommand } from "./launch-command.js"
 import type { FlagSupport, ProviderEnvironment } from "./types.js"
 import { binaryIdentity } from "./version-probe.js"
 
@@ -27,10 +28,11 @@ export const makeFlagSupport = (timeoutMs = 3000): FlagSupport => {
     const cached = cache.get(key)
     if (cached !== undefined && cached.identity === identity) return cached.supported
     const supported = new Promise<boolean>((resolve) => {
+      const launch = launchCommand(command, flag.probe, env)
       execFile(
-        command,
-        [...flag.probe],
-        { cwd: homedir(), env, timeout: timeoutMs },
+        launch.command,
+        launch.args,
+        { ...launch.options, cwd: homedir(), env, timeout: timeoutMs },
         (error, stdout, stderr) => {
           const mentioned =
             flag.probeMentions === undefined || `${stdout}${stderr}`.includes(flag.probeMentions)

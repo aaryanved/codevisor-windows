@@ -1,4 +1,8 @@
-import { describe, expect, it } from "vitest"
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+
+import { describe, expect, it, onTestFinished } from "vitest"
 
 import { makeOpenCodeLocator } from "./binary.js"
 
@@ -42,5 +46,22 @@ describe("Which OpenCode runs", () => {
     )
     expect(locate(["/broken/opencode"])).toBe("/broken/opencode")
     expect(locate([])).toBeUndefined()
+  })
+
+  it.runIf(process.platform === "win32")("finds the newest command file on a Windows PATH", () => {
+    const root = mkdtempSync(join(tmpdir(), "codevisor-opencode-"))
+    onTestFinished(() => rmSync(root, { force: true, recursive: true }))
+    const install = (name: string, version: string): string => {
+      const directory = join(root, name)
+      mkdirSync(directory)
+      writeFileSync(join(directory, "opencode"), "#!/bin/sh\n")
+      writeFileSync(join(directory, "opencode.cmd"), `@echo ${version}\r\n`)
+      return directory
+    }
+    const path = [install("older", "1.18.31"), install("newer", "2.1.0")].join(";")
+
+    expect(makeOpenCodeLocator()({ PATH: path, USERPROFILE: root })).toBe(
+      join(root, "newer", "opencode.cmd")
+    )
   })
 })

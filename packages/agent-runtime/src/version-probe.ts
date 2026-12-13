@@ -1,6 +1,8 @@
 import { execFile } from "node:child_process"
 import { statSync } from "node:fs"
 
+import { launchCommand } from "./launch-command.js"
+
 export interface VersionProberOptions {
   readonly readVersionOutput?: (path: string, env: NodeJS.ProcessEnv) => Promise<string>
   readonly identity?: (path: string) => string | undefined
@@ -38,7 +40,9 @@ export const makeVersionProber = (options: VersionProberOptions = {}): VersionPr
     options.readVersionOutput ??
     ((path: string, env: NodeJS.ProcessEnv) =>
       new Promise<string>((resolve, reject) => {
-        execFile(path, ["--version"], { timeout: timeoutMs, env }, (error, stdout, stderr) => {
+        const launch = launchCommand(path, ["--version"], env)
+        const execOptions = { ...launch.options, timeout: timeoutMs, env }
+        execFile(launch.command, launch.args, execOptions, (error, stdout, stderr) => {
           if (error === null) {
             resolve(`${stdout}\n${stderr}`)
           } else {

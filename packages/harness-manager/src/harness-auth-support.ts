@@ -1,6 +1,7 @@
 import { execFile, spawn } from "node:child_process"
 import { promisify } from "node:util"
 
+import { launchCommand } from "@codevisor/agent-runtime"
 import { Effect } from "effect"
 
 import type { HarnessAuthExec } from "./harness-auth-types.js"
@@ -134,8 +135,10 @@ export const withTimeout = async <A>(
 
 export const run = <A>(effect: Effect.Effect<A, unknown>): Promise<A> => Effect.runPromise(effect)
 
-export const defaultExecFile: HarnessAuthExec = (command, args, options) =>
-  execFileAsync(command, [...args], options)
+export const defaultExecFile: HarnessAuthExec = (command, args, options) => {
+  const launch = launchCommand(command, args, options.env ?? process.env)
+  return execFileAsync(launch.command, launch.args, { ...launch.options, ...options })
+}
 
 export const runWithInput = async (
   command: string,
@@ -145,7 +148,13 @@ export const runWithInput = async (
   cwd: string
 ): Promise<void> =>
   new Promise((resolve, reject) => {
-    const child = spawn(command, args, { cwd, env, stdio: ["pipe", "ignore", "pipe"] })
+    const launch = launchCommand(command, args, env)
+    const child = spawn(launch.command, launch.args, {
+      ...launch.options,
+      cwd,
+      env,
+      stdio: ["pipe", "ignore", "pipe"]
+    })
     let stderr = ""
     child.stderr.setEncoding("utf8")
     child.stderr.on("data", (chunk: string) => {

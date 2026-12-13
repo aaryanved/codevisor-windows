@@ -57,8 +57,9 @@ const setup = async (
 ) => {
   const directory = mkdtempSync(join(tmpdir(), "codevisor-opencode2-auth-"))
   directories.push(directory)
-  const binary = join(directory, "opencode")
-  writeFileSync(binary, "#!/bin/sh\nexit 0\n")
+  const onWindows = process.platform === "win32"
+  const binary = join(directory, onWindows ? "opencode.cmd" : "opencode")
+  writeFileSync(binary, onWindows ? "@exit /b 0\r\n" : "#!/bin/sh\nexit 0\n")
   chmodSync(binary, 0o700)
   const db = await run(
     makeDatabase({ filename: join(directory, "codevisor.sqlite"), serverId: "test" })

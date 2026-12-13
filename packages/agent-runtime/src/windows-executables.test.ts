@@ -14,7 +14,11 @@ const files = new Set([
   "C:\\Program Files\\nodejs\\node.exe",
   "C:\\Tools\\agent.exe",
   "C:\\Tools\\legacy.com",
-  "C:\\Tools\\script"
+  "C:\\Tools\\script",
+  "C:\\Tools\\tool.bat",
+  "C:\\Later\\tool.exe",
+  "C:\\Tools\\both.cmd",
+  "C:\\Tools\\both.exe"
 ])
 const isFile = (path: string): boolean => files.has(path)
 
@@ -26,7 +30,9 @@ describe("finding an executable on Windows", () => {
     ["claude", { Path: userPath }, "C:\\Users\\me\\.local\\bin\\claude.exe"],
     ["node", { Path: userPath }, "C:\\Program Files\\nodejs\\node.exe"],
     ["node.exe", { Path: userPath }, "C:\\Program Files\\nodejs\\node.exe"],
-    ["codex", { Path: userPath }, undefined],
+    ["codex", { Path: userPath }, "C:\\Users\\me\\AppData\\Roaming\\npm\\codex.cmd"],
+    ["tool", { Path: "C:\\Tools;C:\\Later" }, "C:\\Tools\\tool.bat"],
+    ["both", { Path: "C:\\Tools" }, "C:\\Tools\\both.exe"],
     ["claude", { PATH: "C:\\Windows", Path: userPath }, undefined],
     ["claude", { Path: "C:\\Windows", PATH: userPath }, "C:\\Users\\me\\.local\\bin\\claude.exe"],
     [
@@ -59,6 +65,7 @@ describe("finding an executable on Windows", () => {
     writeFileSync(join(directory, "shim.cmd"), "@echo off\r\n")
 
     expect(locateExecutableOnPath("agent", { PATH: directory })).toBe(join(directory, "agent.exe"))
-    expect(locateExecutableOnPath("shim", { PATH: directory })).toBeUndefined()
+    expect(locateExecutableOnPath("shim", { PATH: directory })).toBe(join(directory, "shim.cmd"))
+    expect(locateExecutableOnPath("missing", { PATH: directory })).toBeUndefined()
   })
 })

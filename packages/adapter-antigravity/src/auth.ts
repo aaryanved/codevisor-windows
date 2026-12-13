@@ -1,4 +1,4 @@
-import type { HarnessAuthInspection } from "@codevisor/agent-runtime"
+import { launchCommand, type HarnessAuthInspection } from "@codevisor/agent-runtime"
 
 import type { AgyRunResult } from "./client.js"
 import { signedOut } from "./protocol.js"
@@ -180,7 +180,9 @@ export const startAgyLogin = async (options: AgyLoginOptions): Promise<AgyLogin>
 /* v8 ignore start */
 export const spawnAgyTerminal: AgyTerminalSpawner = async (request) => {
   const pty = await import("node-pty")
-  const child = pty.spawn(request.command, [...request.args], {
+  const launch = launchCommand(request.command, request.args, request.env)
+  const args = launch.options.windowsVerbatimArguments ? launch.args.join(" ") : [...launch.args]
+  const child = pty.spawn(launch.command, args, {
     cols: 160,
     rows: 48,
     cwd: request.cwd,

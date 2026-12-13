@@ -136,8 +136,11 @@ lefthook runner tests that assume `sh` semantics (3).
 
 - `packages/adapter-opencode/src/claude-agent.ts` starts Claude for OpenCode
   through a `/bin/sh` launcher script.
-- Updating and uninstalling agents still assume Unix paths
-  (`detectInstallOrigin`, `/bin/rm`, `/lib/node_modules/`, shell quoting).
+- Agents installed with uv, and Claude Code and Codex from their own Windows
+  installers, can't be uninstalled from the app yet. uv copies its programs on
+  Windows instead of linking them.
+- The dev relay (`ensureRelayBinary`) has no Windows build pinned; iroh ships
+  it as a zip.
 - Cancelling an install ends only cmd.exe. Needs 10 in UPSTREAM_PRS.md.
 - uv puts tools in `~/.local/bin`, which the Windows lookup searches only when
   it is on PATH, so an agent installed with uv can still show as missing.

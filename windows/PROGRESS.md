@@ -438,3 +438,15 @@ The attribution check in `push.sh` now skips commits that are already in
   it, so it was dropped (DECISIONS_FOR_REVIEW D8).
 - harness-manager on Windows: 37 failed / 269 passed, down from 51 failures on
   the base. 14 of those were tests that set up Unix files.
+
+## 2026-12-13: Updating agents and the native tunnel
+
+- `windows/update-agents`: a real npm uninstall through the lifecycle manager
+  removed Pi (121 packages) from a scratch folder.
+- `windows/native-tunnel`: the Rust addon compiles with MSVC (7 min the first
+  time) and loads in Node. Two endpoints connect in its tests.
+- A server built from all thirteen branches starts and stops cleanly with no
+  process left behind. It reports Codex 0.177.4 as an npm install that is up to
+  date, Claude Code 2.1.322 with 2.1.346 available, npm for Pi and OpenCode, uv
+  for OpenHands, and only a hint for Cursor and Antigravity.
+- Startup took 95 s while the pre-push checks ran and 19 s on the next boot.

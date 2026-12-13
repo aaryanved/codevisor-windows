@@ -66,6 +66,7 @@ test("release tests follow the release scripts, the installer, and the modules t
   for (const file of [
     "scripts/release/install.test.mjs",
     "apps/www/public/install.sh",
+    "apps/www/public/install.ps1",
     "packages/devtools/src/chromium-artifact.ts"
   ]) {
     assert.deepEqual(planned([file]), { "release:scripts:test": [] }, file)

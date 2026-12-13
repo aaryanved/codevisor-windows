@@ -100,6 +100,7 @@ const checkSteps = [
   pathStep("release:scripts:test", "javascript", (context) => [
     "scripts/release/**",
     "apps/www/public/install.sh",
+    "apps/www/public/install.ps1",
     "apps/macos/ChromiumHelper/**",
     ...(context.scriptInputs["scripts/release"] ?? [])
   ]),

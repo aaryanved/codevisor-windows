@@ -400,3 +400,32 @@ clean main: db      TMPDIR=/dev/shm/cv           361 passed (361)      9.44s
 
 The attribution check in `push.sh` now skips commits that are already in
 `upstream/main`.
+
+## 2026-12-13: Agents from npm shims and a clean stop
+
+- Fork `main` now has the M0.2 docs and upstream `858d0056b` (fork PR #2),
+  pushed through the full pre-push checks.
+- `windows/command-shims`: Codex 0.177.4, installed with npm into a scratch
+  folder, starts through our Codex adapter and answers `initialize` in 411 ms.
+  Closing it ends both its processes. `npx.cmd` runs through the cmd.exe
+  path. Twelve awkward arguments, including `" & echo injected & "` and
+  `%PATH%`, arrive unchanged through a real npm shim and a plain batch file.
+- A server built from branches 1 to 8 on the new upstream base reports
+  Claude Code 2.1.322 and Codex 0.177.4 as `ready`.
+- `windows/graceful-stop`: `codevisor start` and `codevisor stop` work against
+  a real server. Its log ends with "Codevisor server shutting down (requested
+  by client)" and no process is left running.
+- Startup took about 37 s on two boots while other builds were running. Most
+  of one was spent loading the runtime (34 s); another boot took 7.4 s.
+- Both agents are still signed out, so no chat has run (BLOCKERS B6).
+- Suites rerun per branch, each in its own checkout. default-shell: terminal 7
+  failed / 184 passed, as before. command-shims against its base
+  (find-executables), nine packages: no test fails that passed before.
+  harness-manager still has 51 failures on both.
+- A killed runner on Windows: the runner's tracked processes are stopped, and
+  its other direct children end with it, because Node puts them in a job
+  object. A planned change to find more leftovers by parent PID was dropped.
+  It would only have added detached programs, which macOS and Linux leave
+  running too. The test now runs on Windows (`windows/runner-reaping-test`).
+- First Windows CI run on the fork: 1,006 failing vitest cases without our
+  branches (BACKLOG).

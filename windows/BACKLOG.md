@@ -27,6 +27,18 @@ runner 5, updater 5, processes 4, sync 4, terminal 7, adapter-acp 2,
 adapter-cursor 2, adapter-codex 1, adapter-grok-build 1, adapter-muse 1. Plus
 `net`, `cloud` and `realtime`, which fail before writing a report.
 
+### Fork CI (windows-latest, 2026-12-13, upstream `858d0056b`)
+
+The clean GitHub runner, without our branches: 1,006 failing vitest cases, 31
+failing dev script tests and 68 failing release script tests. Format, lint,
+comments, ratchet, boundaries and both typechecks pass. Per package: server
+625, worktrees 89, devtools 71, harness-manager 51, mcp 40, git-hosts 27,
+agent-runtime 19, automation 12, sandboxes 10, skills 10, db 8, files 7,
+terminal 7, adapter-opencode 6, runner 5, adapter-antigravity 4, processes 4,
+updater 3, adapter-acp 2, adapter-cursor 2, adapter-codex 1,
+adapter-grok-build 1, adapter-muse 1, sync 1. The job itself always ends
+green, so read its summary.
+
 ## Root causes, mapped to seams
 
 Ordered by how many failures each one explains. "Env" items are this
@@ -119,6 +131,19 @@ lefthook runner tests that assume `sh` semantics (3).
   Windows.
 - `apps/realtime` `realtime-ops-cli.test.ts` (2).
 - Remaining single-digit clusters after items 1–7 are fixed.
+
+### 12. Found while starting agents from command files
+
+- `packages/adapter-opencode/src/claude-agent.ts` starts Claude for OpenCode
+  through a `/bin/sh` launcher script.
+- The npm install method now shows as available on Windows, because `npm.cmd`
+  is found, but installs still run through `/bin/sh` (`harness-lifecycle-*`).
+- A sign-in status check or sign-out that times out (`defaultExecFile` in
+  `harness-auth-support.ts`) ends only cmd.exe and leaves the agent behind it
+  running. Needs 7 and 10 in UPSTREAM_PRS.md.
+- Known limit: cmd.exe can't start in a UNC folder such as
+  `\\wsl.localhost\…` and falls back to `C:\Windows`. npm shims are not
+  affected, because they don't go through cmd.exe.
 
 ## Order of work
 

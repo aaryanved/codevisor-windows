@@ -10,17 +10,11 @@ The brief's section 0 placeholders were not filled in. Assumed:
 wrong. Nothing is filed on 851-labs' repository until the status is
 "terms agreed".
 
-## B2. Enable GitHub Actions on the fork
+## B2. Enable GitHub Actions on the fork (done 2026-12-13)
 
-GitHub keeps workflows on a new fork dormant until the owner enables them, and
-there is no API for that step.
-
-1. Open https://github.com/aaryanved/codevisor-windows/actions
-2. Click "I understand my workflows, go ahead and enable them".
-3. Then run `bash windows/scripts/disable-upstream-workflows.sh` (or ask the
-   session to) so only `windows-fork-ci.yml` stays enabled. Deploy and
-   release workflows would otherwise trigger on pushes to `main`; they would
-   fail without 851-labs' secrets, but they must not run at all.
+Actions runs on the fork. `windows/scripts/disable-upstream-workflows.sh`
+turned off upstream's 21 workflows, so only `windows-fork-ci.yml` is active.
+Run the script again after an upstream sync that adds a workflow.
 
 ## B3. Spectre-mitigated MSVC libraries (admin)
 

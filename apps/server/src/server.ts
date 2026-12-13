@@ -340,9 +340,10 @@ export const makeCodevisorServerApp = (
       unsubscribeMcpChanges?.()
       webSocketServer.close()
       void services.mcp?.close().catch(swallowError)
-      services.execTasks?.closeAll()
+      const commandsStopped = services.execTasks?.closeAll()
       services.workspaceMirrors?.close()
       services.orphanSweep?.close()
+      await commandsStopped
       await sharedAccountReconcile
       await closeTerminalTitles()
       await workspaceGit?.close()

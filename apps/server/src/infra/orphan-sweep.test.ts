@@ -66,7 +66,7 @@ const sweepRig = () => {
   onTestFinished(() => {
     sweep.close()
     workspaceMirrors.close()
-    execTasks.closeAll()
+    void execTasks.closeAll()
   })
   return { mirrors, execTasks, remoteExecTasks, workspaceMirrors, removed, sweep }
 }

@@ -43,7 +43,7 @@ There are two ways to work on another of the user's machines. Codevisor's own to
 - `command` and a short `description`; `timeout` in ms (default 120000, max 600000); `cwd` (default the home folder there).
 - `output` combines stdout and stderr and keeps only the last 30000 characters. The full log is at `outputPath`: read it with `mac.readFile({ path, offset?, limit? })`, which returns numbered lines (2000 by default).
 - `run_in_background: true` returns `{ taskId, outputPath }` at once. When the task exits you get an `exec.task_finished` event with the end of its output. Stop it with `mac.taskStop(taskId)`. It keeps running across turns, shows in the user's inspector (where they can stop it), and is stopped when the workspace is archived.
-- Commands run as the user in a login shell, outside your workspace. To run against your own files, mirror the workspace first.
+- Commands run as the user in a login shell (PowerShell on Windows), outside your workspace. To run against your own files, mirror the workspace first.
 
 ## Mirroring your workspace to another machine
 

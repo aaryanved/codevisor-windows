@@ -58,7 +58,7 @@ const execServer = async () => {
     }
   })
   onTestFinished(() => {
-    execTasks.closeAll()
+    void execTasks.closeAll()
     workspaceMirrors.close()
   })
   const machines = fakeMachines()

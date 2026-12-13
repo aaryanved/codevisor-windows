@@ -1,4 +1,3 @@
-import { spawn, type ChildProcessByStdio } from "node:child_process"
 import { randomUUID } from "node:crypto"
 import { createWriteStream, mkdirSync, type WriteStream } from "node:fs"
 import { readFile } from "node:fs/promises"
@@ -8,6 +7,7 @@ import type { Readable } from "node:stream"
 import type { ExecTask } from "@codevisor/api"
 
 import { OutputTail } from "./exec-output-tail.js"
+import { spawnInShell, stopShell, type ShellChild } from "./exec-shell.js"
 
 export interface ExecCommand {
   readonly command: string
@@ -41,7 +41,7 @@ export interface ExecTasks {
   readonly readTail: (taskId: string, lines: number) => Promise<ReadonlyArray<string> | undefined>
   readonly owned: () => ReadonlyArray<OwnedExecTask>
   readonly activity: () => ExecActivity
-  readonly closeAll: () => void
+  readonly closeAll: () => Promise<void>
 }
 
 export interface ExecActivity {
@@ -71,7 +71,10 @@ export const makeExecTasks = (options: ExecTasksOptions): ExecTasks => {
     const taskId = randomUUID()
     const outputPath = join(options.directory, `${taskId}.log`)
     mkdirSync(options.directory, { recursive: true })
-    const child = spawnShell(options, command)
+    const child = spawnInShell(options.shell, command.command, {
+      cwd: command.cwd,
+      env: options.env()
+    })
     const task = new RunningTask(taskId, command, child, outputPath, now)
     running.set(taskId, task)
     void task.done.then(() => {
@@ -85,7 +88,7 @@ export const makeExecTasks = (options: ExecTasksOptions): ExecTasks => {
   return {
     run: async (command) => {
       const task = launch(command)
-      const timer = setTimeout(() => task.timeOut(), command.timeoutMs)
+      const timer = setTimeout(() => void task.timeOut(), command.timeoutMs)
       await task.done
       clearTimeout(timer)
       return task.result()
@@ -99,7 +102,7 @@ export const makeExecTasks = (options: ExecTasksOptions): ExecTasks => {
     stop: async (taskId) => {
       const task = running.get(taskId)
       if (task === undefined) return finished.get(taskId)
-      task.stop()
+      await task.stop()
       await task.done
       return task.snapshot()
     },
@@ -120,26 +123,13 @@ export const makeExecTasks = (options: ExecTasksOptions): ExecTasks => {
       running: running.size,
       ...(lastFinishedAt === undefined ? {} : { lastActiveAt: lastFinishedAt })
     }),
-    closeAll: () => {
-      for (const task of running.values()) task.stop()
+    closeAll: async () => {
+      await Promise.all([...running.values()].map((task) => task.stop()))
     }
   }
 }
 
-type ShellChild = ChildProcessByStdio<null, Readable, Readable>
-
 const KILL_GRACE_MS = 2_000
-
-const spawnShell = (
-  options: ExecTasksOptions,
-  command: Pick<ExecCommand, "command" | "cwd">
-): ShellChild =>
-  spawn(options.shell, ["-lc", command.command], {
-    cwd: command.cwd,
-    env: options.env(),
-    detached: true,
-    stdio: ["ignore", "pipe", "pipe"]
-  })
 
 class RunningTask {
   readonly done: Promise<void>
@@ -169,14 +159,15 @@ class RunningTask {
     return this.command.owner
   }
 
-  timeOut(): void {
+  async timeOut(): Promise<void> {
     this.timedOut = true
-    this.stop()
+    await this.stop()
   }
 
-  stop(): void {
+  async stop(): Promise<void> {
     if (this.exitCode !== undefined) return
     this.stopped = true
+    if (process.platform === "win32") return stopShell(this.child)
     this.signal("SIGTERM")
     setTimeout(() => this.signal("SIGKILL"), KILL_GRACE_MS).unref()
   }

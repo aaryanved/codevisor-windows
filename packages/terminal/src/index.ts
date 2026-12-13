@@ -1,4 +1,5 @@
 export { terminalCreateResponse } from "./frames.js"
 export * from "./node-pty-spawner.js"
+export { resolveDefaultShell } from "./shell.js"
 export * from "./terminal-manager.js"
 export * from "./types.js"

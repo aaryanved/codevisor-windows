@@ -49,3 +49,17 @@ On Windows, agents' environment is read from the registry with one
 `powershell.exe` call that prints UTF-8 JSON. `reg.exe` was faster but prints
 in the OEM code page, which garbles non-ASCII paths. The read takes about
 0.5–1.2 s and is cached, like the login-shell read on macOS and Linux.
+
+## D8. The app doesn't run PowerShell installers
+
+Some agents publish a Windows installer as `irm <url> | iex`. Running that
+from the server as a `powershell.exe -ExecutionPolicy Bypass -Command` line
+is blocked by Microsoft Defender, which reports it as
+`Trojan:Win32/Commando.C!ml`. That was seen in a test against a local web
+server whose script only printed a word. The wording was not changed to get
+past Defender.
+
+On Windows the app installs through npm and uv only. For agents with no such
+package (Cursor, Antigravity, Muse Code), the install hint shows the vendor's
+own command for the person to run. Installing those from the app would need a
+signed installer or package from the vendor, such as winget.

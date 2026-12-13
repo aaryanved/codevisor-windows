@@ -5,7 +5,7 @@ Updated: 2026-12-13
 ## Where we are
 
 M0.1 and M0.2 are done and on fork `main`. Windows CI runs on the fork. Phase
-1 is under way: ten branches, all on upstream `858d0056b`. The server boots
+1 is under way: eleven branches, all on upstream `858d0056b`. The server boots
 on Windows, serves terminals, finds Claude Code and npm-installed Codex, and
 stops cleanly. No chat has run yet (B6).
 
@@ -17,8 +17,8 @@ stops cleanly. No chat has run yet (B6).
 
 1. Port `runner-isolation` and `runner-event-crash`, which still fail on
    Windows.
-2. Install and update agents on Windows, where commands now run through
-   `/bin/sh`.
+2. Update and uninstall agents on Windows. Installing works
+   (`windows/install-agents`).
 3. `win32-x64` target for `packages/net`, then the Windows server archive and
    its install script.
 

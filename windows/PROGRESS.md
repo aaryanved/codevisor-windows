@@ -429,3 +429,12 @@ The attribution check in `push.sh` now skips commits that are already in
   running too. The test now runs on Windows (`windows/runner-reaping-test`).
 - First Windows CI run on the fork: 1,006 failing vitest cases without our
   branches (BACKLOG).
+
+## 2026-12-13: Installing agents
+
+- `windows/install-agents`: Pi's npm package installs into a scratch folder
+  through the same function the server uses (121 packages, exit 0).
+- The first version ran the vendors' PowerShell installers. Defender blocked
+  it, so it was dropped (DECISIONS_FOR_REVIEW D8).
+- harness-manager on Windows: 37 failed / 269 passed, down from 51 failures on
+  the base. 14 of those were tests that set up Unix files.

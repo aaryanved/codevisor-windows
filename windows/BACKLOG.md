@@ -136,8 +136,11 @@ lefthook runner tests that assume `sh` semantics (3).
 
 - `packages/adapter-opencode/src/claude-agent.ts` starts Claude for OpenCode
   through a `/bin/sh` launcher script.
-- The npm install method now shows as available on Windows, because `npm.cmd`
-  is found, but installs still run through `/bin/sh` (`harness-lifecycle-*`).
+- Updating and uninstalling agents still assume Unix paths
+  (`detectInstallOrigin`, `/bin/rm`, `/lib/node_modules/`, shell quoting).
+- Cancelling an install ends only cmd.exe. Needs 10 in UPSTREAM_PRS.md.
+- uv puts tools in `~/.local/bin`, which the Windows lookup searches only when
+  it is on PATH, so an agent installed with uv can still show as missing.
 - A sign-in status check or sign-out that times out (`defaultExecFile` in
   `harness-auth-support.ts`) ends only cmd.exe and leaves the agent behind it
   running. Needs 7 and 10 in UPSTREAM_PRS.md.

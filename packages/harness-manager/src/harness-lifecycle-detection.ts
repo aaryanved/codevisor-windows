@@ -72,15 +72,13 @@ export const makeHarnessUpdateDetection = (core: HarnessLifecycleCore) => {
     loadStates,
     now,
     platform,
-    readBundleShortVersion
+    readBundleShortVersion,
+    realpath
   } = core
 
   const detectedBrewFormula = (binaryPath: string | undefined): string | undefined => {
     if (binaryPath === undefined) return undefined
-    return detectBrewPackage(
-      binaryPath,
-      config.realpath === undefined ? {} : { realpath: config.realpath }
-    )?.formula
+    return detectBrewPackage(binaryPath, { realpath })?.formula
   }
 
   const checkSource = async (
@@ -132,7 +130,7 @@ export const makeHarnessUpdateDetection = (core: HarnessLifecycleCore) => {
     if (harness.readiness.state !== "ready" || path === undefined) return undefined
     const origin = detectInstallOrigin(path, {
       ...(config.home === undefined ? {} : { home: config.home }),
-      ...(config.realpath === undefined ? {} : { realpath: config.realpath })
+      realpath
     })
     const source = matchSource(definition, origin)
     if (source === undefined) return undefined

@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs"
+import { readFileSync, realpathSync } from "node:fs"
 
 import { isFile } from "./executable-locator.js"
 import {
@@ -9,7 +9,7 @@ import {
   type WindowsFiles
 } from "./windows-command-shims.js"
 
-export { commandPrompt, type LaunchCommand } from "./windows-command-shims.js"
+export { commandPrompt, windowsCommandLine, type LaunchCommand } from "./windows-command-shims.js"
 
 export const launchCommand = (
   command: string,
@@ -22,6 +22,8 @@ export const launchCommand = (
 
 export const launchTarget = (path: string): string =>
   process.platform === "win32" ? windowsShimTarget(path, files) : path
+
+export const installedPath = (path: string): string => realpathSync(launchTarget(path))
 
 export const needsCommandPrompt = (path: string): boolean =>
   process.platform === "win32" && isWindowsCommandFile(launchTarget(path))

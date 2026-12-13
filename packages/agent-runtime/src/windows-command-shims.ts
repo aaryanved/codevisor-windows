@@ -75,9 +75,12 @@ const commandPromptLaunch = (
   env: NodeJS.ProcessEnv
 ): LaunchCommand => ({
   command: commandPrompt(env),
-  args: ["/d", "/e:ON", "/v:OFF", "/c", `"${[command, ...args].map(quoted).join(" ")}"`],
+  args: ["/d", "/e:ON", "/v:OFF", "/c", `"${windowsCommandLine([command, ...args])}"`],
   options: { windowsVerbatimArguments: true }
 })
+
+export const windowsCommandLine = (parts: ReadonlyArray<string>): string =>
+  parts.map(quoted).join(" ")
 
 const quoted = (argument: string): string => {
   if (/[\0\r\n]/.test(argument)) {

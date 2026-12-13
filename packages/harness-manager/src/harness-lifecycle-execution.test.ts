@@ -155,6 +155,7 @@ describe("harness lifecycle install/update execution", () => {
       agents,
       db,
       home: "/Users/dev",
+      platform: "darwin",
       realpath: (path) => path,
       resolveEnv: async () => ({ PATH: bin }),
       spawnShell,
@@ -408,6 +409,7 @@ describe("harness lifecycle install/update execution", () => {
           ? jsonResponse("2.1.216\n")
           : jsonResponse({}, 404),
       home: "/Users/dev",
+      platform: "darwin",
       realpath: () => binary,
       resolveEnv: async () => ({ PATH: "" }),
       spawnShell,

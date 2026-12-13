@@ -1,9 +1,9 @@
-import { realpathSync, existsSync } from "node:fs"
-import { join, dirname } from "node:path"
+import { existsSync } from "node:fs"
+import { join, dirname, win32 } from "node:path"
 
-import { locateExecutableOnPath } from "@codevisor/agent-runtime"
+import { locateExecutableOnPath, windowsCommandLine } from "@codevisor/agent-runtime"
 import type { Harness } from "@codevisor/api"
-import { detectBrewPackage } from "@codevisor/updater"
+import { detectBrewPackage, forwardSlashes } from "@codevisor/updater"
 
 import type { HarnessLifecycleCore } from "./harness-lifecycle-core.js"
 import type { HarnessOperationRunner } from "./harness-lifecycle-execution.js"
@@ -38,7 +38,7 @@ export const makeHarnessUninstall = (
     if (path === undefined || harness?.readiness.state !== "ready") {
       return { available: false, detail: "Not installed" }
     }
-    const resolve = core.config.realpath ?? realpathSync
+    const resolve = core.realpath
     let target: string
     try {
       target = resolve(path)
@@ -56,7 +56,10 @@ export const makeHarnessUninstall = (
         ? { available: false, detail: `${tool} is required to uninstall this installation` }
         : {
             available: true,
-            command: [executable, ...args].map(quote).join(" "),
+            command:
+              core.platform === "win32"
+                ? windowsCommandLine([executable, ...args])
+                : [executable, ...args].map(quote).join(" "),
             target,
             ...(extraEnv === undefined ? {} : { extraEnv })
           }
@@ -72,15 +75,14 @@ export const makeHarnessUninstall = (
     }
     for (const method of definition.installMethods ?? []) {
       if (method.kind === "npm" && method.packageName !== undefined) {
-        const marker = `/lib/node_modules/${method.packageName}/`
-        const index = target.indexOf(marker)
-        if (index > 0)
+        const prefix = npmPrefix(path, target, method.packageName)
+        if (prefix !== undefined)
           return commandFor("npm", [
             "uninstall",
             "--global",
             "--ignore-scripts",
             "--prefix",
-            target.slice(0, index),
+            prefix,
             method.packageName
           ])
       }
@@ -129,6 +131,15 @@ export const makeHarnessUninstall = (
         ? "Included with a desktop app. Disable this harness or uninstall the app separately."
         : "Uninstall this installation with its original installer."
     }
+  }
+
+  const npmPrefix = (path: string, target: string, packageName: string): string | undefined => {
+    const windows = core.platform === "win32"
+    const marker = `${windows ? "" : "/lib"}/node_modules/${packageName}/`
+    const index = (windows ? forwardSlashes(target) : target).indexOf(marker)
+    if (index <= 0) return undefined
+    const prefix = target.slice(0, index)
+    return windows && core.realpath(win32.dirname(path)) !== prefix ? undefined : prefix
   }
 
   const recordFailure = (id: string, cause: unknown): void => {

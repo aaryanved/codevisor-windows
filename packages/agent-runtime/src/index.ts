@@ -44,9 +44,11 @@ export {
 } from "./executable-locator.js"
 export {
   commandPrompt,
+  installedPath,
   launchCommand,
   launchTarget,
   needsCommandPrompt,
+  windowsCommandLine,
   type LaunchCommand
 } from "./launch-command.js"
 export { binaryIdentity, makeVersionProber } from "./version-probe.js"

@@ -56,6 +56,7 @@ const fixture = async (
       text: async () => ""
     }),
     operationTimeoutMs: 60_000,
+    platform: "darwin",
     ...overrides
   })
   return { lifecycle, state, ...spawn, ...terminal }

@@ -147,11 +147,14 @@ const resolveBinaryPath = (
 ): string => {
   const resolve = realpath ?? ((path: string) => realpathSync(path))
   try {
-    return resolve(binaryPath)
+    return forwardSlashes(resolve(binaryPath))
   } catch {
-    return binaryPath
+    return forwardSlashes(binaryPath)
   }
 }
+
+export const forwardSlashes = (path: string): string =>
+  /^(?:[A-Za-z]:|\\)\\/.test(path) ? path.replaceAll("\\", "/") : path
 
 export const detectInstallOrigin = (
   binaryPath: string,
@@ -168,7 +171,9 @@ export const detectInstallOrigin = (
   }
   if (/\.app\//.test(real)) return "appBundle"
   const envHome = process.env.HOME
-  const home = options.home ?? (envHome === undefined || envHome === "" ? homedir() : envHome)
+  const home = forwardSlashes(
+    options.home ?? (envHome === undefined || envHome === "" ? homedir() : envHome)
+  )
   if (home.length > 0 && real.startsWith(`${home}/`)) {
     return /\/\.[^/]+\//.test(real.slice(home.length)) ? "curl" : "standalone"
   }

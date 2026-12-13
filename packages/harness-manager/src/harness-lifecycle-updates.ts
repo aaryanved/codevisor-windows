@@ -1,8 +1,10 @@
-import { realpathSync } from "node:fs"
-
-import type { HarnessDefinition, HarnessInstallMethodSpec } from "@codevisor/agent-runtime"
+import {
+  windowsCommandLine,
+  type HarnessDefinition,
+  type HarnessInstallMethodSpec
+} from "@codevisor/agent-runtime"
 import type { HarnessLifecycleState } from "@codevisor/api"
-import { detectBrewPackage, detectInstallOrigin } from "@codevisor/updater"
+import { detectBrewPackage, detectInstallOrigin, forwardSlashes } from "@codevisor/updater"
 
 import type { HarnessLifecycleCore } from "./harness-lifecycle-core.js"
 import { matchSource } from "./harness-lifecycle-detection.js"
@@ -32,7 +34,8 @@ export const makeHarnessUpdates = (
   core: HarnessLifecycleCore,
   runner: HarnessOperationRunner
 ): HarnessUpdates => {
-  const { arch, config, definitionOrThrow, loadStates, now, platform, setOperation } = core
+  const { arch, config, definitionOrThrow, loadStates, now, platform, realpath, setOperation } =
+    core
   const { runOperation, startBundleSwap } = runner
 
   const gateListeners = core.gateListeners
@@ -61,7 +64,7 @@ export const makeHarnessUpdates = (
     const npm = method("npm")
     const resolved = (() => {
       try {
-        return (config.realpath ?? realpathSync)(path)
+        return forwardSlashes(realpath(path))
       } catch {
         return path
       }
@@ -92,7 +95,7 @@ export const makeHarnessUpdates = (
     }
     const origin = detectInstallOrigin(path, {
       ...(config.home === undefined ? {} : { home: config.home }),
-      ...(config.realpath === undefined ? {} : { realpath: config.realpath })
+      realpath
     })
     const source = matchSource(definition, origin)
     if (source === undefined) throw new Error(`${harnessId} has no update source`)
@@ -100,7 +103,10 @@ export const makeHarnessUpdates = (
     switch (source.apply.kind) {
       case "selfUpdate": {
         await runOperation({
-          command: [path, ...source.apply.args].join(" "),
+          command:
+            platform === "win32"
+              ? windowsCommandLine([path, ...source.apply.args])
+              : [path, ...source.apply.args].join(" "),
           harnessId,
           phase: "updating",
           ...(source.apply.env === undefined ? {} : { extraEnv: source.apply.env }),
@@ -112,10 +118,7 @@ export const makeHarnessUpdates = (
       case "reinstall": {
         let detectedBrew: ReturnType<typeof detectBrewPackage>
         if (origin === "brew") {
-          detectedBrew = detectBrewPackage(
-            path,
-            config.realpath === undefined ? {} : { realpath: config.realpath }
-          )
+          detectedBrew = detectBrewPackage(path, { realpath })
         }
         const replacement = replacedInstall(definition, origin, path, detectedBrew?.formula)
         if (replacement !== undefined) {

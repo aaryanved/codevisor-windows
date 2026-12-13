@@ -172,6 +172,9 @@ describe("latest-version checkers", () => {
   })
 })
 
+const windowsOrigin = (path: string) =>
+  detectInstallOrigin(path, { home: "C:\\Users\\dev", realpath: (value) => value })
+
 describe("detectInstallOrigin", () => {
   const home = "/Users/dev"
 
@@ -191,6 +194,18 @@ describe("detectInstallOrigin", () => {
         realpath: () => "/opt/homebrew/lib/node_modules/@google/gemini-cli/dist/index.js"
       })
     ).toBe("npm")
+  })
+
+  it("classifies Windows installs", () => {
+    expect(
+      windowsOrigin(
+        "C:\\Users\\dev\\AppData\\Roaming\\npm\\node_modules\\@openai\\codex\\bin\\codex.js"
+      )
+    ).toBe("npm")
+    expect(windowsOrigin("\\\\files\\npm\\node_modules\\fake-cli\\cli.js")).toBe("npm")
+    expect(windowsOrigin("C:\\Users\\dev\\.local\\bin\\claude.exe")).toBe("curl")
+    expect(windowsOrigin("C:\\Users\\dev\\AppData\\Local\\Links\\claude.exe")).toBe("standalone")
+    expect(windowsOrigin("D:\\tools\\claude.exe")).toBe("unknown")
   })
 
   it("classifies brew-owned binaries via Cellar/Caskroom", () => {

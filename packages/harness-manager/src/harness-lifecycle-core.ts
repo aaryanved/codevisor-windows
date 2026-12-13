@@ -1,4 +1,4 @@
-import type { HarnessDefinition } from "@codevisor/agent-runtime"
+import { installedPath, type HarnessDefinition } from "@codevisor/agent-runtime"
 import type { HarnessLifecycleState, HarnessUpdateInfo } from "@codevisor/api"
 
 import {
@@ -24,6 +24,7 @@ export const makeHarnessLifecycleCore = (config: HarnessLifecycleManagerConfig) 
   const now = config.now ?? (() => Date.now())
   const platform = config.platform ?? process.platform
   const arch = config.arch ?? process.arch
+  const realpath = config.realpath ?? installedPath
   const checkCacheMs = config.checkCacheMs ?? 5 * 60_000
   const checkIntervalMs = config.checkIntervalMs ?? 6 * 60 * 60_000
   const readBundleShortVersion = config.readBundleShortVersion ?? defaultReadBundleShortVersion
@@ -128,6 +129,7 @@ export const makeHarnessLifecycleCore = (config: HarnessLifecycleManagerConfig) 
     operationTimeoutMs,
     operations,
     platform,
+    realpath,
     readBundleShortVersion,
     resolveEnv,
     setOperation,

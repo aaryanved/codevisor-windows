@@ -171,8 +171,15 @@ lefthook runner tests that assume `sh` semantics (3).
   the way".
 - The folder list has no way to get from `C:\` to another drive.
 - `~\` isn't read as the home folder, only `~/` is.
-- A project can't be cloned from a plain `C:\…` repository path, because no
-  name is found in it.
+- The clone tests build `file://` addresses by hand from a Windows path, which
+  aren't valid. They need `pathToFileURL`. Nothing is wrong in the product.
+- `.env` files in subfolders aren't offered when a project is copied to another
+  machine, because `apps/web/.env` is compared with `apps\web\.env`.
+- The GitHub and GitLab CLIs aren't found (`PATH` is split on `:` and `.exe`
+  isn't tried) and can't be installed (no Windows archive, and it links with a
+  symlink).
+- Synced copies of a workspace get CRLF line endings when Git for Windows is
+  set to convert them, which is its default.
 - `/v1/fs/file` opens `\\host\share\…` when a client asks for it, which a
   person may want. A Windows client must not load such a link from a reply
   without a click.

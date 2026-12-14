@@ -1,10 +1,10 @@
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises"
-import * as fs from "node:fs/promises"
 import { IncomingMessage, ServerResponse } from "node:http"
 import { Socket } from "node:net"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
+import { linkShared } from "@codevisor/agent-runtime"
 import type { HarnessAccount } from "@codevisor/api"
 import {
   atomicWriteJson,
@@ -22,7 +22,10 @@ import { fleet } from "./shared-accounts-test-support.js"
 import { makeSharedProviderRuntime, readProviderDocument } from "./shared-provider-runtime.js"
 import type { SharedProviderStore } from "./shared-provider-store.js"
 
-vi.mock("node:fs/promises", { spy: true })
+vi.mock("@codevisor/agent-runtime", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@codevisor/agent-runtime")>()
+  return { ...actual, linkShared: vi.fn(actual.linkShared) }
+})
 vi.mock("@codevisor/harness-manager", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@codevisor/harness-manager")>()
   return { ...actual, atomicWriteJson: vi.fn(actual.atomicWriteJson) }
@@ -329,26 +332,22 @@ it("fails safely when a required native resource cannot be linked", async () => 
     refresh: "r",
     expires: 9_000_000_000_000
   })
-  const link = vi
-    .spyOn(fs, "symlink")
-    .mockRejectedValueOnce(Object.assign(new Error("Denied"), { code: "EACCES" }))
-  try {
-    const contexts = await Promise.allSettled(
-      Array.from({ length: 3 }, () =>
-        host.shared.providers.context(piAccount, {
-          id: "pi-default",
-          profileKind: "default"
-        })
-      )
+  vi.mocked(linkShared).mockRejectedValueOnce(
+    Object.assign(new Error("Denied"), { code: "EACCES" })
+  )
+  const contexts = await Promise.allSettled(
+    Array.from({ length: 3 }, () =>
+      host.shared.providers.context(piAccount, {
+        id: "pi-default",
+        profileKind: "default"
+      })
     )
-    expect(contexts[0]).toMatchObject({
-      status: "rejected",
-      reason: expect.objectContaining({ message: "Denied" })
-    })
-    expect(contexts.slice(1).map((result) => result.status)).toEqual(["fulfilled", "fulfilled"])
-  } finally {
-    link.mockRestore()
-  }
+  )
+  expect(contexts[0]).toMatchObject({
+    status: "rejected",
+    reason: expect.objectContaining({ message: "Denied" })
+  })
+  expect(contexts.slice(1).map((result) => result.status)).toEqual(["fulfilled", "fulfilled"])
 })
 
 it("distinguishes a missing credential file from a malformed or unreadable file", async () => {

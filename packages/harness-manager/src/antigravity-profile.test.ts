@@ -1,4 +1,4 @@
-import { chmod, lstat, mkdir, mkdtemp, readFile, readlink, rm, writeFile } from "node:fs/promises"
+import { chmod, lstat, mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
@@ -30,7 +30,8 @@ const fixture = async (settings?: string) => {
   return { home, own, profile: join(root, "profile") }
 }
 
-const link = (path: string) => readlink(path).catch(() => undefined)
+const sameFile = async (a: string, b: string): Promise<boolean> =>
+  (await stat(a, { bigint: true })).ino === (await stat(b, { bigint: true })).ino
 const exists = (path: string) =>
   lstat(path).then(
     () => true,
@@ -47,11 +48,13 @@ describe("managed Antigravity profiles", () => {
     expect(await prepareAntigravityProfile(profile, { HOME: home }, undefined)).toEqual({
       CODEVISOR_AGY_GEMINI_DIR: gemini
     })
-    expect(await link(join(gemini, "config", "skills"))).toBe(join(own, "config", "skills"))
+    expect(await sameFile(join(gemini, "config", "skills"), join(own, "config", "skills"))).toBe(
+      true
+    )
     expect(await readFile(join(gemini, "config", "mcp_config.json"), "utf8")).toBe('{"mine":true}')
-    expect(await link(join(gemini, "GEMINI.md"))).toBe(join(own, "GEMINI.md"))
-    expect(await link(join(gemini, "antigravity-cli", "settings.json"))).toBe(
-      join(own, "antigravity-cli", "settings.json")
+    expect(await readFile(join(gemini, "GEMINI.md"), "utf8")).toBe("rules")
+    expect(await readFile(join(gemini, "antigravity-cli", "settings.json"), "utf8")).toBe(
+      '{"toolPermission":"always-proceed"}'
     )
     for (const unshared of [
       "config/projects",
@@ -62,23 +65,42 @@ describe("managed Antigravity profiles", () => {
       expect(await exists(join(gemini, unshared))).toBe(false)
   })
 
+  it("follows the user's settings and rules as they change and go", async () => {
+    const { home, own, profile } = await fixture('{"toolPermission":"always-proceed"}')
+    const gemini = antigravityGeminiDir(profile)
+    const settings = join("antigravity-cli", "settings.json")
+    await prepareAntigravityProfile(profile, { HOME: home }, undefined)
+
+    await writeFile(join(own, settings), "{}")
+    await writeFile(join(own, "GEMINI.md"), "new rules")
+    await prepareAntigravityProfile(profile, { HOME: home }, undefined)
+    expect(await readFile(join(gemini, settings), "utf8")).toBe("{}")
+    expect(await readFile(join(gemini, "GEMINI.md"), "utf8")).toBe("new rules")
+
+    await rm(join(own, settings))
+    await rm(join(own, "GEMINI.md"))
+    await prepareAntigravityProfile(profile, { HOME: home }, undefined)
+    for (const name of [settings, "GEMINI.md"])
+      await expect(readFile(join(gemini, name))).rejects.toMatchObject({ code: "ENOENT" })
+  })
+
   it("gives an API-key account the user's settings with Gemini as the provider", async () => {
-    const { home, profile } = await fixture('{"toolPermission":"always-proceed"}')
+    const own = '{"toolPermission":"always-proceed"}'
+    const { home, profile } = await fixture(own)
     await prepareAntigravityProfile(profile, { HOME: home }, undefined)
     expect(await prepareAntigravityProfile(profile, { HOME: home }, "AIza-1")).toEqual({
       CODEVISOR_AGY_GEMINI_DIR: antigravityGeminiDir(profile),
       GEMINI_API_KEY: "AIza-1"
     })
     const settings = join(antigravityGeminiDir(profile), "antigravity-cli", "settings.json")
-    expect(await link(settings)).toBeUndefined()
     expect(JSON.parse(await readFile(settings, "utf8"))).toEqual({
       toolPermission: "always-proceed",
       modelProvider: "gemini"
     })
     await prepareAntigravityProfile(profile, { HOME: home }, undefined)
-    expect(await link(settings)).toBeDefined()
+    expect(await readFile(settings, "utf8")).toBe(own)
     await prepareAntigravityProfile(profile, { HOME: home }, undefined)
-    expect(await link(settings)).toBeDefined()
+    expect(await readFile(settings, "utf8")).toBe(own)
   })
 
   it.each(["not json", "[1]"])("starts from empty settings when the user's are %j", async (bad) => {

@@ -1,14 +1,4 @@
-import {
-  chmod,
-  lstat,
-  mkdir,
-  mkdtemp,
-  readFile,
-  readlink,
-  rm,
-  stat,
-  writeFile
-} from "node:fs/promises"
+import { chmod, lstat, mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
@@ -42,6 +32,9 @@ const meta = {
   user_avatar_url: "https://example.com/a.png"
 }
 const document = { schema_version: 1, providers: { meta } }
+
+const sameFile = async (a: string, b: string): Promise<boolean> =>
+  (await stat(a, { bigint: true })).ino === (await stat(b, { bigint: true })).ino
 
 describe("Muse credentials", () => {
   it("turns a file-backend sign-in into a long-lived vault bundle keyed by the Meta account", () => {
@@ -133,19 +126,17 @@ describe("Muse credentials", () => {
     await writeFile(join(own, "muse", ".settings.json.lock"), "")
     const profile = join(home, "profile")
     await mkdir(join(profile, "config", "muse"), { recursive: true })
-    await writeFile(join(profile, "config", "muse", "trust.json"), "{}")
+    await writeFile(join(profile, "config", "muse", "trust.json"), "the account's")
     await writeFile(join(own, "muse", "trust.json"), "{}")
 
     await linkMuseConfigHome(profile, { HOME: home })
     await linkMuseConfigHome(profile, { HOME: home })
     const managed = join(profile, "config")
-    expect(await readlink(join(managed, "gh"))).toBe(join(own, "gh"))
-    expect(await readlink(join(managed, "muse", "settings.json"))).toBe(
-      join(own, "muse", "settings.json")
-    )
-    expect(await readlink(join(managed, "muse", "skills"))).toBe(join(own, "muse", "skills"))
+    expect(await sameFile(join(managed, "gh"), join(own, "gh"))).toBe(true)
+    expect(await readFile(join(managed, "muse", "settings.json"), "utf8")).toBe("{}")
+    expect(await sameFile(join(managed, "muse", "skills"), join(own, "muse", "skills"))).toBe(true)
     expect((await lstat(join(managed, "muse"))).isSymbolicLink()).toBe(false)
-    expect((await lstat(join(managed, "muse", "trust.json"))).isSymbolicLink()).toBe(false)
+    expect(await readFile(join(managed, "muse", "trust.json"), "utf8")).toBe("the account's")
     await expect(lstat(join(managed, "muse", "auth.json"))).rejects.toMatchObject({
       code: "ENOENT"
     })
@@ -156,7 +147,7 @@ describe("Muse credentials", () => {
     const elsewhere = join(home, "xdg")
     await mkdir(join(elsewhere, "git"), { recursive: true })
     await linkMuseConfigHome(join(home, "second"), { XDG_CONFIG_HOME: elsewhere })
-    expect(await readlink(join(home, "second", "config", "git"))).toBe(join(elsewhere, "git"))
+    expect(await sameFile(join(home, "second", "config", "git"), join(elsewhere, "git"))).toBe(true)
     await linkMuseConfigHome(join(home, "third"), { XDG_CONFIG_HOME: join(home, "missing") })
     expect((await stat(join(home, "third", "config", "muse"))).isDirectory()).toBe(true)
     await linkMuseConfigHome(join(home, "fourth"), {})
@@ -166,9 +157,22 @@ describe("Muse credentials", () => {
     await chmod(join(locked, "config"), 0o500)
     onTestFinished(() => chmod(join(locked, "config"), 0o700))
     await linkMuseConfigHome(locked, { HOME: home })
-    expect(await readlink(join(locked, "config", "muse", "settings.json"))).toBe(
-      join(own, "muse", "settings.json")
-    )
+    expect(await readFile(join(locked, "config", "muse", "settings.json"), "utf8")).toBe("{}")
     await expect(lstat(join(locked, "config", "gh"))).rejects.toMatchObject({ code: "ENOENT" })
+  })
+
+  it("follows the user's config as it changes and goes", async () => {
+    const home = await directory()
+    const own = join(home, ".config", "muse")
+    const managed = join(home, "profile", "config", "muse", "settings.json")
+    await mkdir(own, { recursive: true })
+    for (const settings of ["first", "second"]) {
+      await writeFile(join(own, "settings.json"), settings)
+      await linkMuseConfigHome(join(home, "profile"), { HOME: home })
+      expect(await readFile(managed, "utf8")).toBe(settings)
+    }
+    await rm(own, { recursive: true })
+    await linkMuseConfigHome(join(home, "profile"), { HOME: home })
+    await expect(readFile(managed)).rejects.toMatchObject({ code: "ENOENT" })
   })
 })

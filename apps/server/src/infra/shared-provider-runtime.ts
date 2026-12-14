@@ -1,9 +1,9 @@
 import { randomBytes } from "node:crypto"
-import { mkdir, symlink, writeFile, chmod } from "node:fs/promises"
+import { mkdir, writeFile, chmod } from "node:fs/promises"
 import { dirname, join, resolve } from "node:path"
 
 import type { ClaudeAgentLaunch } from "@codevisor/adapter-opencode"
-import type { HarnessAccountContext } from "@codevisor/agent-runtime"
+import { linkShared, type HarnessAccountContext } from "@codevisor/agent-runtime"
 import {
   atomicWriteJson,
   MANAGED_REFRESH_PREFIX,
@@ -14,7 +14,7 @@ import {
   type ProviderOAuthHarness
 } from "@codevisor/harness-manager"
 
-import { errorCode, field } from "../unknown-values.js"
+import { field } from "../unknown-values.js"
 import type { PointerVault } from "./credential-pointers.js"
 import {
   prepareProviderAuthDocument,
@@ -70,13 +70,7 @@ const executableScript = async (path: string, content: string) => {
   await script(path, content)
   await chmod(path, 0o700)
 }
-const linkResource = async (link: ResourceLink) => {
-  try {
-    await symlink(link.source, link.destination)
-  } catch (cause) {
-    if (errorCode(cause) !== "EEXIST") throw cause
-  }
-}
+const linkResource = (link: ResourceLink) => linkShared(link.source, link.destination)
 
 const OPENCODE_MANAGED_REFRESH = `${MANAGED_REFRESH_PREFIX}managed`
 const OPENCODE_REFRESH_AHEAD_MS = 7 * 60_000

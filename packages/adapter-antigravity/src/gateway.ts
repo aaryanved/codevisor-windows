@@ -1,8 +1,8 @@
 import { createHash } from "node:crypto"
-import { lstat, mkdir, readdir, readFile, rename, rm, symlink, writeFile } from "node:fs/promises"
+import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 
-import type { ToolGatewayConfig } from "@codevisor/agent-runtime"
+import { linkShared, sharedNames, type ToolGatewayConfig } from "@codevisor/agent-runtime"
 
 import { record } from "./protocol.js"
 
@@ -124,12 +124,6 @@ createInterface({ input: process.stdin }).on("line", (line) => {
 
 const BRIDGE_FILE = "codevisor-mcp-bridge.mjs"
 
-const exists = (path: string) =>
-  lstat(path).then(
-    () => true,
-    () => false
-  )
-
 const writeIfChanged = async (path: string, content: string, mode: number) => {
   const current = await readFile(path, "utf8").catch(() => undefined)
   if (current === content) return
@@ -140,16 +134,16 @@ const writeIfChanged = async (path: string, content: string, mode: number) => {
 }
 
 const linkInto = async (from: string, to: string, skip: (name: string) => boolean) => {
-  let names: Array<string>
+  let names: ReadonlyArray<string>
   try {
-    names = await readdir(from)
+    names = await sharedNames(from, to)
   } catch {
     return
   }
   await mkdir(to, { recursive: true })
   for (const name of names) {
-    if (skip(name) || (await exists(join(to, name)))) continue
-    await symlink(join(from, name), join(to, name)).catch(() => undefined)
+    if (skip(name)) continue
+    await linkShared(join(from, name), join(to, name)).catch(() => undefined)
   }
 }
 

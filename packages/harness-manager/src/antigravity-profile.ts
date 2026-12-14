@@ -1,7 +1,8 @@
-import { lstat, mkdir, readdir, readFile, rename, rm, symlink, writeFile } from "node:fs/promises"
+import { lstat, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 
 import { AGY_GEMINI_DIR_ENV } from "@codevisor/adapter-antigravity"
+import { isSharedCopy, linkShared, sharedNames } from "@codevisor/agent-runtime"
 
 import { recordOrEmpty } from "./json-values.js"
 
@@ -16,21 +17,16 @@ const linkEntries = async (
   to: string,
   include: (name: string) => boolean
 ): Promise<void> => {
-  let names: Array<string>
+  let names: ReadonlyArray<string>
   try {
-    names = await readdir(from)
+    names = await sharedNames(from, to)
   } catch {
     return
   }
   await mkdir(to, { recursive: true, mode: 0o700 })
   for (const name of names) {
     if (name.startsWith(".") || PRIVATE.test(name) || !include(name)) continue
-    const target = join(to, name)
-    const exists = await lstat(target).then(
-      () => true,
-      () => false
-    )
-    if (!exists) await symlink(join(from, name), target).catch(() => undefined)
+    await linkShared(join(from, name), join(to, name)).catch(() => undefined)
   }
 }
 
@@ -66,11 +62,15 @@ export const prepareAntigravityProfile = async (
     await writeFile(temporary, `${JSON.stringify(document, null, 2)}\n`, { mode: 0o600 })
     await rm(settings, { force: true })
     await rename(temporary, settings)
-  } else if (userSettings !== undefined && (await lstat(userSettings).catch(() => undefined))) {
+  } else if (own !== undefined && userSettings !== undefined) {
     const current = await lstat(settings).catch(() => undefined)
-    if (current?.isFile() === true) await rm(settings, { force: true })
-    if (current === undefined || current.isFile())
-      await symlink(userSettings, settings).catch(() => undefined)
+    if (
+      current?.isFile() === true &&
+      !(await isSharedCopy(settings)) &&
+      (await lstat(userSettings).catch(() => undefined))
+    )
+      await rm(settings, { force: true })
+    await linkEntries(join(own, "antigravity-cli"), cli, (name) => name === "settings.json")
   }
   return {
     [AGY_GEMINI_DIR_ENV]: root,

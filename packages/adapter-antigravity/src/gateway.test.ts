@@ -5,7 +5,7 @@ import {
   mkdir,
   mkdtemp,
   readFile,
-  readlink,
+  stat,
   rm,
   symlink,
   writeFile
@@ -63,6 +63,9 @@ const home = async () => {
 
 const json = async (path: string) => JSON.parse(await readFile(path, "utf8")) as unknown
 
+const sameFile = async (a: string, b: string): Promise<boolean> =>
+  (await stat(a, { bigint: true })).ino === (await stat(b, { bigint: true })).ino
+
 describe("Codevisor's gateway for agy", () => {
   it("adds the bridge beside an account's own servers, the chat's gateway in its environment", async () => {
     const { root, home: user, own } = await home()
@@ -118,13 +121,17 @@ describe("Codevisor's gateway for agy", () => {
     })
     const overlay = setup.args[0]!.slice("--gemini_dir=".length)
     expect(overlay.startsWith(join(root, "overlays"))).toBe(true)
-    for (const name of ["antigravity-cli", "antigravity", "GEMINI.md"])
-      expect(await readlink(join(overlay, name))).toBe(join(own, name))
-    expect(await readlink(join(overlay, "config", "skills"))).toBe(join(own, "config", "skills"))
+    for (const name of ["antigravity-cli", "antigravity"])
+      expect(await sameFile(join(overlay, name), join(own, name))).toBe(true)
+    expect(await readFile(join(overlay, "GEMINI.md"), "utf8")).toBe("rules")
+    expect(await sameFile(join(overlay, "config", "skills"), join(own, "config", "skills"))).toBe(
+      true
+    )
     expect(await lstat(join(overlay, ".hidden")).catch(() => undefined)).toBeUndefined()
     expect(await json(join(overlay, "config", "mcp_config.json"))).toMatchObject({
       mcpServers: { fs: {}, codevisor: { command: "/bin/node" } }
     })
+    await rm(join(own, "GEMINI.md"))
     const again = await prepareGateway({
       gateway,
       geminiDir: undefined,
@@ -133,6 +140,7 @@ describe("Codevisor's gateway for agy", () => {
       node: "/bin/node"
     })
     expect(again.args).toEqual(setup.args)
+    await expect(readFile(join(overlay, "GEMINI.md"))).rejects.toMatchObject({ code: "ENOENT" })
   })
 
   it("starts from no servers when the user has no readable MCP config", async () => {

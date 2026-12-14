@@ -532,3 +532,27 @@ after 25 s the replaced version is gone
 This also repeats the real update with the review fixes in
 `windows/self-update`. Signing out and in for real, and a reboot, are not
 tested.
+
+## 2026-12-14: The whole suite with every branch, and Windows paths
+
+- The vitest suite on Windows with the first twenty-two branches merged: 665
+  failing cases, down from 1,078 (673 s). Per package: server 378 (was 704),
+  devtools 70, mcp 42, harness-manager 35, git-hosts 27, the rest 15 or fewer
+  each. About 129 need Developer Mode for symlinks and at least 46 are Linux
+  desktops. Many others use shell scripts as stand-in programs or write `/` in
+  paths they compare.
+- `windows/absolute-paths`: sorting those failures showed that browsing
+  folders, uploading, renaming and deleting refused every `C:\` path. Three more
+  bugs turned up on the way:
+  - A `file://host/…` link made the server contact that machine. macOS and
+    Linux refuse such a link, and Windows now does too.
+  - The home folder could be deleted through `\\?\C:\Users\…`. Found by the
+    review.
+  - Uploading to the root of a drive failed, because Windows doesn't allow
+    making a folder that is a drive's root.
+- `windows/delete-worktrees`: archived worktrees were never deleted on
+  Windows. Deleting retries while a program still holds the folder: one held
+  for 0.7 s was deleted after 1.2 s.
+
+The suite has not been run again with these two branches merged, only the
+tests of the code they change.

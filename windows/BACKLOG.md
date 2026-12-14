@@ -165,6 +165,20 @@ lefthook runner tests that assume `sh` semantics (3).
   `\\wsl.localhost\…` and falls back to `C:\Windows`. npm shims are not
   affected, because they don't go through cmd.exe.
 
+### 13. Found while accepting Windows paths
+
+- Uploading over a folder says "Permission denied" instead of "Something is in
+  the way".
+- The folder list has no way to get from `C:\` to another drive.
+- `~\` isn't read as the home folder, only `~/` is.
+- A project can't be cloned from a plain `C:\…` repository path, because no
+  name is found in it.
+- `/v1/fs/file` opens `\\host\share\…` when a client asks for it, which a
+  person may want. A Windows client must not load such a link from a reply
+  without a click.
+- Server tests delete their temporary folder without retrying, so some fail
+  with EPERM after passing.
+
 ## Order of work
 
 1. Git lookup on Windows (item 1) — first upstream branch.

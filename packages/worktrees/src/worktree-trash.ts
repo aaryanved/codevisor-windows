@@ -43,7 +43,7 @@ export const makeTrashQueue = (
       if (queued !== undefined) return queued
       const purged = tail.then(async () => {
         try {
-          await run("/bin/rm", ["-rf", "--", path])
+          await run(...deletionCommand(path))
         } catch (cause) {
           log(`Couldn't delete trashed ${path}: ${String(cause)}`)
         } finally {
@@ -57,11 +57,23 @@ export const makeTrashQueue = (
   }
 }
 
+const deleteFolder = `require("node:fs").rmSync(process.argv[1], {
+  recursive: true, force: true, maxRetries: 5, retryDelay: 200
+})`
+
+export const deletionCommand = (
+  path: string,
+  platform: NodeJS.Platform = process.platform
+): [command: string, args: ReadonlyArray<string>] => {
+  if (platform === "win32") return [process.execPath, ["-e", deleteFolder, path]]
+  return ["/bin/rm", ["-rf", "--", path]]
+}
+
 const execFileAsync = promisify(execFile)
 
 export const worktreeTrashQueue: TrashQueue = makeTrashQueue(
   async (command, args) => {
-    await execFileAsync(command, [...args])
+    await execFileAsync(command, [...args], { windowsHide: true })
   },
   (line) => console.error(line)
 )

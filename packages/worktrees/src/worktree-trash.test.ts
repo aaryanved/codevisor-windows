@@ -1,4 +1,14 @@
-import { chmodSync, existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs"
+import { spawn } from "node:child_process"
+import { once } from "node:events"
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync
+} from "node:fs"
 import { join } from "node:path"
 
 import { describe, expect, it, onTestFinished, vi } from "vitest"
@@ -7,6 +17,7 @@ import { makeGitRepo } from "./git-test-support.js"
 import { addWorktree, listCodevisorWorktreeBranchNames, runGit } from "./git.js"
 import { removeArchivedWorktreeFiles } from "./worktree-archive.js"
 import {
+  deletionCommand,
   makeTrashQueue,
   sweepWorktreeTrash,
   type TrashCommandRunner,
@@ -36,6 +47,24 @@ const heldCommands = () => {
     while (started.length < count) await new Promise<void>((resolve) => waiting.push(resolve))
   }
   return { run, started, startedCount }
+}
+
+const keepFromDeletion = async (folder: string): Promise<void> => {
+  if (process.platform !== "win32") {
+    chmodSync(folder, 0o500)
+    onTestFinished(() => chmodSync(folder, 0o700))
+    return
+  }
+  const working = spawn(
+    process.execPath,
+    ["-e", "process.stdout.write('ready'); setInterval(() => {}, 1000)"],
+    { cwd: folder, stdio: ["ignore", "pipe", "ignore"] }
+  )
+  onTestFinished(async () => {
+    working.kill()
+    await once(working, "exit")
+  })
+  await once(working.stdout, "data")
 }
 
 const registered = async (repo: string, path: string): Promise<boolean> =>
@@ -154,8 +183,8 @@ describe("worktree trash", () => {
     const first = queue.enqueue("/trash/wt-1")
     const second = queue.enqueue("/trash/wt-2")
     await startedCount(1)
-    expect(started.map(({ command, args }) => [command, ...args])).toEqual([
-      ["/bin/rm", "-rf", "--", "/trash/wt-1"]
+    expect(started.map(({ command, args }) => [command, args])).toEqual([
+      deletionCommand("/trash/wt-1")
     ])
 
     started[0]?.finish(new Error("Operation not permitted"))
@@ -164,10 +193,42 @@ describe("worktree trash", () => {
       "Couldn't delete trashed /trash/wt-1: Error: Operation not permitted"
     )
     await startedCount(2)
-    expect(started[1]?.args).toEqual(["-rf", "--", "/trash/wt-2"])
+    expect(started[1]?.args.at(-1)).toBe("/trash/wt-2")
     started[1]?.finish()
     await second
   })
+
+  it("deletes with rm, or with Node on Windows, which has no rm", () => {
+    expect(deletionCommand("/trash/wt-1", "darwin")).toEqual([
+      "/bin/rm",
+      ["-rf", "--", "/trash/wt-1"]
+    ])
+    expect(deletionCommand("C:\\trash\\wt-1", "win32")).toEqual([
+      process.execPath,
+      ["-e", expect.stringContaining("rmSync"), "C:\\trash\\wt-1"]
+    ])
+  })
+
+  it.runIf(process.platform === "win32")(
+    "deletes long paths and read-only files, and only the link of a linked folder",
+    async () => {
+      const { root } = makeGitRepo()
+      const trashRoot = join(root, ".trash")
+      const entry = join(trashRoot, "wt-1")
+      const deep = join(entry, ...Array<string>(20).fill("a-folder-name-of-20ch"))
+      const linked = join(root, "linked")
+      mkdirSync(deep, { recursive: true })
+      mkdirSync(linked)
+      writeFileSync(join(linked, "kept"), "x")
+      writeFileSync(join(deep, "read-only"), "x", { mode: 0o444 })
+      symlinkSync(linked, join(entry, "link"), "junction")
+
+      await sweepWorktreeTrash(trashRoot)
+
+      expect(readdirSync(trashRoot)).toEqual([])
+      expect(readdirSync(linked)).toEqual(["kept"])
+    }
+  )
 
   it("deletes a path queued twice only once", async () => {
     const { run, started, startedCount } = heldCommands()
@@ -192,8 +253,7 @@ describe("worktree trash", () => {
     const locked = join(trashRoot, "wt-locked", "sealed")
     mkdirSync(locked, { recursive: true })
     writeFileSync(join(locked, "file"), "x")
-    chmodSync(locked, 0o500)
-    onTestFinished(() => chmodSync(locked, 0o700))
+    await keepFromDeletion(locked)
     mkdirSync(join(trashRoot, "wt-open"))
     const logged = vi.spyOn(console, "error").mockImplementation(() => undefined)
     onTestFinished(() => logged.mockRestore())

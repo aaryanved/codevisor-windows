@@ -33,6 +33,15 @@ import { pointerVault, type CloudSignIns, type PointerVault } from "./credential
 
 const Receipt = Schema.Struct({ operationId: Schema.String, sealed: Schema.String })
 
+const flushToDisk = async (location: string, flags: "r" | "r+"): Promise<void> => {
+  const handle = await open(location, flags)
+  try {
+    await handle.sync()
+  } finally {
+    await handle.close()
+  }
+}
+
 export const sharedAccountVault = (
   dataDir: string,
   provided?: CredentialCoordinator,
@@ -57,13 +66,9 @@ export const sharedAccountVault = (
       },
       write: async (id, value) => {
         await atomicWriteJson(path(id), value)
-        for (const location of [path(id), join(dataDir, "shared-credentials")]) {
-          const handle = await open(location, "r")
-          try {
-            await handle.sync()
-          } finally {
-            await handle.close()
-          }
+        await flushToDisk(path(id), "r+")
+        if (process.platform !== "win32") {
+          await flushToDisk(join(dataDir, "shared-credentials"), "r")
         }
       },
       remove: (id) => rm(path(id), { force: true })

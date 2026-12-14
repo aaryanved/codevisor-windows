@@ -5,9 +5,10 @@ Updated: 2026-12-13
 ## Where we are
 
 M0.1 and M0.2 are done and on fork `main`. Windows CI runs on the fork. Phase
-1 is under way: nineteen branches, all on upstream `858d0056b`. The server boots
+1 is under way: twenty-two branches, all on upstream `858d0056b`. The server boots
 on Windows, serves terminals, finds Claude Code and npm-installed Codex, and
-stops cleanly. It can be packaged, installed with a script and update itself.
+stops cleanly. It can be packaged, installed with a script, start when its
+user signs in and update itself.
 No chat has run yet (B6).
 
 ## In the middle of
@@ -16,10 +17,10 @@ No chat has run yet (B6).
 
 ## Next three steps
 
-1. Build from all branches again and repeat the real self-update.
-2. Check whether the background server opens console windows, and recognize a
-   stale `server.pid` in `codevisor start` and `codevisor stop`.
-3. Start the server at logon.
+1. Run the whole test suite on Windows with all branches merged and sort what
+   still fails.
+2. Fix the CLI and other server tests that expect `/` in paths.
+3. File modes on the data folder, and the credential store.
 
 ## How to work on this machine
 
@@ -31,7 +32,8 @@ No chat has run yet (B6).
   `wsl -d Ubuntu-24.04 -u dev -- bash -l <repo>/windows/scripts/wsl/push.sh <branch>`
   (call it through `powershell.exe -NoProfile -Command "wsl.exe …"` from Git
   Bash). It fetches the branch from this checkout, runs the attribution
-  check, and pushes with the real pre-push hook. Keep the machine quiet while it runs;
+  check, and pushes with the real pre-push hook. To replace an amended feature
+  branch, pass the commit the fork has now as a second argument. Keep the machine quiet while it runs;
   the coverage runs are timing-sensitive.
 - Fork docs live in the worktree `.claude/worktrees/fork-docs`, so the main
   checkout can stay on an upstream-bound branch.

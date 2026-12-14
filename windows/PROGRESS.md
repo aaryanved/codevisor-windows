@@ -502,3 +502,33 @@ yet by another real update.
 
 - One of those tests timed out once at 5 s and then passed six times in about
   0.4 s. The cause wasn't found. It now has a 30 s limit.
+
+## 2026-12-13: No windows, reused process ids and starting at sign-in
+
+- `windows/hidden-console`: one server start used to open 13 terminal windows.
+  Its review found that a blocked `cmd.exe` would have stopped the server from
+  starting. Fixing the tests then showed that a Ctrl+Break sent by any program
+  in the shared console ended the server, because attaching drops the handler
+  Node registers at startup. Each fix has a test that fails without it.
+- `windows/stale-server-pid`: `codevisor start`, `stop` and `restart` compare
+  the process's start time with the time `server.pid` was written.
+- `windows/start-at-logon`: the install script adds a sign-in task without
+  admin rights. A test found that a task Windows refused was reported as added.
+- A real run with a server built from all twenty-two branches, with the sign-in
+  task started by hand instead of by signing in. `server.pid` named another
+  program, as it can after a reboot:
+
+```
+install exit 0, "codevisor-server starts when you sign in to Windows"
+server.pid names other program 25160
+{"ok":true,"version":"0.0.0-win", … ,"processId":26444}
+new windows: 0   (60 s, start and agent checks)
+stop exit 0, process 25160 still running
+Updating 0.0.0-win → 0.0.1
+Codevisor server updated to 0.0.1   (1m8.754s, exit 0)
+after 25 s the replaced version is gone
+```
+
+This also repeats the real update with the review fixes in
+`windows/self-update`. Signing out and in for real, and a reboot, are not
+tested.

@@ -4,6 +4,12 @@ set -euo pipefail
 export TURBO_CONCURRENCY=2 CARGO_BUILD_JOBS=4
 taskset -cp 0-5 $$ >/dev/null
 branch="$1"
+replaces="${2:-}"
+lease=()
+if [ -n "$replaces" ]; then
+  case "$branch" in windows/*) ;; *) echo "only windows/* branches can be replaced"; exit 1 ;; esac
+  lease=("--force-with-lease=$branch:$replaces")
+fi
 cd ~/codevisor
 git fetch -q origin
 git switch -q --detach
@@ -17,5 +23,5 @@ if [ -n "$bad" ]; then
   exit 1
 fi
 echo "attribution check: clean"
-git push -u origin "$branch" 2>&1 | sed 's/\x1b\[[0-9;]*m//g' | grep -vE '^\s*$|─|│|╭|╰' | tail -25
+git push "${lease[@]}" -u origin "$branch" 2>&1 | sed 's/\x1b\[[0-9;]*m//g' | grep -vE '^\s*$|─|│|╭|╰' | tail -25
 echo "push exit ${PIPESTATUS[0]}"

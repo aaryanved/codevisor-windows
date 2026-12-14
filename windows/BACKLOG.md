@@ -152,16 +152,15 @@ lefthook runner tests that assume `sh` semantics (3).
 - The first start after installing the archive took 68 s here and later ones
   11 s. `codevisor start` gives up after 60 tries, so a slower PC could report
   a failure while the server is still coming up.
-- The server doesn't start at logon. `codevisor update` has no Windows archive
-  to fetch until upstream publishes `win32-x64`.
-- After a restart of the PC, `server.pid` can name another program's process.
-  `codevisor start` then refuses to start, and `codevisor stop` ends that
-  program. The install script checks for this; the commands don't yet.
-- The background server has no console, so a program it starts without
-  `windowsHide` may open a window. Only two places in `apps/server` set it.
-  Not yet checked on screen.
+- `codevisor update` has no Windows archive to fetch until upstream publishes
+  `win32-x64`.
+- The sign-in task can't be added for a data folder whose name has characters
+  outside the PC's console code page. The install script says so and goes on.
 - `*-test-support.js` files ship in the server runtime on every platform and
   need vitest, which isn't there. Nothing loads them.
+- `plugin-event-routes.test.ts` "labels delivered events" takes 8 to 24 s of
+  its 30 s limit during the pre-push checks here and timed out once. It passes
+  six times out of six alone, on our branch and on upstream's.
 - Known limit: cmd.exe can't start in a UNC folder such as
   `\\wsl.localhost\…` and falls back to `C:\Windows`. npm shims are not
   affected, because they don't go through cmd.exe.

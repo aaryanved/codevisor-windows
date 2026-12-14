@@ -18,6 +18,13 @@ export function windowsProcessTable(processes, startTimes, takenAt, includeComma
     }))
 }
 
+/** @param {string} time */
+export const fileTimeDate = (time) =>
+  new Date(Number(BigInt(time) / hundredNanosecondsPerMs - msFrom1601To1970))
+
+const hundredNanosecondsPerMs = 10_000n
+const msFrom1601To1970 = 11_644_473_600_000n
+
 const runningState = "R"
 
 /** @param {SnapshotEntry} entry @param {Map<number, string>} startTimes */

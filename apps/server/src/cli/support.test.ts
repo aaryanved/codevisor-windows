@@ -209,6 +209,40 @@ describe("codevisor CLI support", () => {
     expect(world.errors[0]).toContain("did not exit")
   })
 
+  it("leaves a program alone that took over the server's process id", async () => {
+    const reused = {
+      files: { "/home/user/.codevisor/data/server.pid": "560\n" },
+      filesWrittenAt: new Date("2026-01-01T10:00:00Z"),
+      alivePids: [560],
+      processesStartedAt: new Date("2026-01-02T08:00:00Z")
+    }
+    const stopping = makeWorld(reused)
+    expect(await stopCommand(stopping.deps)).toBe(0)
+    expect(stopping.signals).toEqual([])
+    expect(stopping.logs).toEqual(["Codevisor server is not running"])
+
+    const starting = makeWorld({ ...reused, http: { [health(DEFAULT_PORT)]: [undefined, ok] } })
+    expect(await startCommand(starting.deps)).toBe(0)
+    expect(starting.spawned).toHaveLength(1)
+  })
+
+  it("stops a server whose start time is close to its pidfile's, or can't be read", async () => {
+    const recorded = {
+      files: { "/home/user/.codevisor/data/server.pid": "561\n" },
+      filesWrittenAt: new Date("2026-01-01T10:00:00.000Z"),
+      alivePids: [561],
+      processesStartedAt: new Date("2026-01-01T10:00:00.020Z")
+    }
+    const justStarted = makeWorld(recorded)
+    expect(await stopCommand(justStarted.deps)).toBe(0)
+    expect(justStarted.signals).toEqual([{ pid: 561, signal: "SIGTERM" }])
+
+    const unreadable = makeWorld(recorded)
+    const blocked = { windowsProcessStart: () => Promise.reject(new Error("blocked")) }
+    expect(await stopCommand({ ...unreadable.deps, ...blocked })).toBe(0)
+    expect(unreadable.signals).toEqual([{ pid: 561, signal: "SIGTERM" }])
+  })
+
   it("falls back to POST /v1/shutdown for unmanaged healthy servers", async () => {
     const world = makeWorld({
       http: {

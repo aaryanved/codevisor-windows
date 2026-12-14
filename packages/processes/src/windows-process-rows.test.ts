@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { windowsProcessTable } from "./windows-process-rows.mjs"
+import { fileTimeDate, windowsProcessTable } from "./windows-process-rows.mjs"
 
 const snapshot = [
   { pid: 10, ppid: 4, image: "pwsh.exe" },
@@ -21,6 +21,10 @@ const startTimes = new Map([
 const takenAt = "134414519600000000"
 
 describe("the Windows process table", () => {
+  it("turns a Windows file time into a date", () => {
+    expect(fileTimeDate("132539328000000000")).toEqual(new Date("2021-01-01T00:00:00Z"))
+  })
+
   it("keeps a parent link only when both start times are known and the parent started first", () => {
     const table = windowsProcessTable(snapshot, startTimes, takenAt, true)
 

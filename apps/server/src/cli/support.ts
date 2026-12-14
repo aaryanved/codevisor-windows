@@ -23,7 +23,9 @@ export interface CliDeps {
   readonly readTextFile: (path: string) => string | undefined
   readonly writeTextFile: (path: string, contents: string) => void
   readonly removeFile: (path: string) => void
+  readonly fileWrittenAt: (path: string) => Date | undefined
   readonly processAlive: (pid: number) => boolean
+  readonly windowsProcessStart: (pid: number) => Promise<Date | undefined>
   readonly signal: (pid: number, signal: "SIGTERM" | "SIGKILL") => boolean
   readonly sleep: (ms: number) => Promise<void>
   readonly env: Readonly<Record<string, string | undefined>>
@@ -43,6 +45,7 @@ export interface ServiceManager {
 }
 
 const UNIT = "codevisor-server.service"
+const PID_FILE_CLOCK_SLACK_MS = 2000
 export const DEFAULT_PORT = DEFAULT_LISTEN_PORT
 
 const detectServiceManager = async (deps: CliDeps): Promise<ServiceManager> => {
@@ -123,11 +126,19 @@ const runSystemctl = async (
   return result.code
 }
 
-const readPid = (deps: CliDeps): number | undefined => {
+const readPid = async (deps: CliDeps): Promise<number | undefined> => {
   const raw = deps.readTextFile(pidFilePath(deps))
   if (raw === undefined) return undefined
   const pid = Number(raw.trim())
-  return Number.isInteger(pid) && pid > 0 ? pid : undefined
+  if (!Number.isInteger(pid) || pid <= 0) return undefined
+  return (await startedAfterPidFile(deps, pid)) ? undefined : pid
+}
+
+const startedAfterPidFile = async (deps: CliDeps, pid: number): Promise<boolean> => {
+  const writtenAt = deps.fileWrittenAt(pidFilePath(deps))
+  const startedAt = await deps.windowsProcessStart(pid).catch(() => undefined)
+  if (writtenAt === undefined || startedAt === undefined) return false
+  return startedAt.getTime() > writtenAt.getTime() + PID_FILE_CLOCK_SLACK_MS
 }
 
 export interface CommandOptions {
@@ -175,7 +186,7 @@ export const startCommand = async (
     deps.log(`Codevisor server is already running on port ${port}`)
     return 0
   }
-  const existing = readPid(deps)
+  const existing = await readPid(deps)
   if (existing !== undefined && deps.processAlive(existing)) {
     deps.error(`A server process (pid ${existing}) exists but is not answering on port ${port}.`)
     deps.error("Stop it first: codevisor stop")
@@ -215,7 +226,7 @@ export const stopCommand = async (deps: CliDeps, options: CommandOptions = {}): 
   }
 
   const port = await resolvePort(deps, options.port, service)
-  const pid = readPid(deps)
+  const pid = await readPid(deps)
   if (pid !== undefined && deps.processAlive(pid)) {
     deps.signal(pid, "SIGTERM")
     if (!(await waitFor(deps, 20, () => Promise.resolve(!deps.processAlive(pid))))) {

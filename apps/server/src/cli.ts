@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 import { execFile, type ExecFileException, spawn } from "node:child_process"
-import { mkdirSync, openSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { mkdirSync, openSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs"
 import { hostname } from "node:os"
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
 
+import { windowsProcessStart } from "@codevisor/processes"
 import { NodeRuntime, NodeServices } from "@effect/platform-node"
 import { Effect, Option } from "effect"
 import { Command, Flag, Prompt } from "effect/unstable/cli"
@@ -84,6 +85,7 @@ const makeDeps = (): CliDeps => ({
     writeFileSync(path, contents, "utf8")
   },
   removeFile: (path) => rmSync(path, { force: true }),
+  fileWrittenAt: (path) => statSync(path, { throwIfNoEntry: false })?.mtime,
   processAlive: (pid) => {
     try {
       process.kill(pid, 0)
@@ -92,6 +94,7 @@ const makeDeps = (): CliDeps => ({
       return false
     }
   },
+  windowsProcessStart,
   signal: (pid, signal) => {
     try {
       process.kill(pid, signal)

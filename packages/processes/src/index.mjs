@@ -40,6 +40,14 @@ export function parseProcessTable(output) {
   })
 }
 
+/** @param {number} pid @returns {Promise<Date | undefined>} */
+export async function windowsProcessStart(pid) {
+  if (process.platform !== "win32") return undefined
+  /* v8 ignore next 2 */
+  const { readWindowsProcessStart } = await import("./windows-process-table.mjs")
+  return readWindowsProcessStart(pid)
+}
+
 /** @param {{includeCommand?: boolean}} [options]
  * @returns {Promise<ProcessTableEntry[]>} */
 export async function readProcessTable({ includeCommand = true } = {}) {

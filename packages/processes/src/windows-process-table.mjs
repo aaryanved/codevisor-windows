@@ -1,18 +1,25 @@
 import koffi from "koffi"
 
-import { windowsProcessTable } from "./windows-process-rows.mjs"
+import { fileTimeDate, windowsProcessTable } from "./windows-process-rows.mjs"
 
 /** @typedef {import("./index.mjs").ProcessTableEntry} ProcessTableEntry */
 /** @typedef {import("./windows-process-rows.mjs").SnapshotEntry} SnapshotEntry */
 /** @typedef {{dwLowDateTime: number, dwHighDateTime: number}} FileTime */
 /** @typedef {{dwSize: number, th32ProcessID: number, th32ParentProcessID: number, szExeFile: string}} ProcessEntryFields */
 
+/* v8 ignore start */
 /** @param {boolean} includeCommand @returns {ProcessTableEntry[]} */
 export function readWindowsProcessTable(includeCommand) {
   const takenAt = now()
   const processes = snapshotProcesses()
   const startTimes = new Map(processes.map((entry) => [entry.pid, startTime(entry.pid)]))
   return windowsProcessTable(processes, startTimes, takenAt, includeCommand)
+}
+
+/** @param {number} pid @returns {Date | undefined} */
+export function readWindowsProcessStart(pid) {
+  const time = startTime(pid)
+  return time === "" ? undefined : fileTimeDate(time)
 }
 
 const snapshotProcessesFlag = 0x2
@@ -114,3 +121,4 @@ const startTime = (pid) => {
 /** @param {FileTime} time */
 const fileTimeText = (time) =>
   ((BigInt(time.dwHighDateTime) << 32n) | BigInt(time.dwLowDateTime)).toString()
+/* v8 ignore stop */

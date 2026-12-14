@@ -16,7 +16,9 @@ export interface FakeOptions {
   readonly exec?: Record<string, ExecResult>
   readonly http?: Record<string, ReadonlyArray<{ status: number; body?: unknown } | undefined>>
   readonly files?: Record<string, string>
+  readonly filesWrittenAt?: Date
   readonly alivePids?: ReadonlyArray<number>
+  readonly processesStartedAt?: Date
   readonly killStopsPid?: boolean
   readonly isRoot?: boolean
   readonly env?: Record<string, string | undefined>
@@ -65,7 +67,10 @@ export const makeWorld = (options: FakeOptions = {}): FakeWorld => {
     readTextFile: (path) => files.get(path),
     writeTextFile: (path, contents) => void files.set(path, contents),
     removeFile: (path) => void files.delete(path),
+    fileWrittenAt: (path) => (files.has(path) ? options.filesWrittenAt : undefined),
     processAlive: (pid) => alive.has(pid),
+    windowsProcessStart: (pid) =>
+      Promise.resolve(alive.has(pid) ? options.processesStartedAt : undefined),
     signal: (pid, signal) => {
       signals.push({ pid, signal })
       if (options.killStopsPid !== false) alive.delete(pid)

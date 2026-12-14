@@ -54,7 +54,9 @@ const makeWorld = (
     readTextFile: (path) => files.get(path),
     writeTextFile: (path, contents) => void files.set(path, contents),
     removeFile: (path) => void files.delete(path),
+    fileWrittenAt: () => undefined,
     processAlive: () => false,
+    windowsProcessStart: () => Promise.resolve(undefined),
     signal: () => true,
     sleep: (ms) => {
       sleeps.push(ms)

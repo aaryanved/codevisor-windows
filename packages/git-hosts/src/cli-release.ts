@@ -11,8 +11,11 @@ export interface CliReleaseSpec {
   readonly assetUrl: (releasesUrl: string, tag: string, name: string) => string
   readonly assetSuffix: (platform: CliPlatform) => string | undefined
   readonly checksumsName: (version: string) => string
-  readonly binaryPath: (archiveName: string) => string
+  readonly binaryPath: (archiveName: string, platform: CliPlatform) => string
 }
+
+export const cliFileName = (command: string, os: NodeJS.Platform): string =>
+  os === "win32" ? `${command}.exe` : command
 
 export const currentPlatform: CliPlatform = { os: process.platform, arch: process.arch }
 
@@ -27,10 +30,12 @@ export const githubCliRelease: CliReleaseSpec = {
     if (cpu === undefined) return undefined
     if (os === "darwin") return `macOS_${cpu}.zip`
     if (os === "linux") return `linux_${cpu}.tar.gz`
+    if (os === "win32") return `windows_${cpu}.zip`
     return undefined
   },
   checksumsName: (version) => `gh_${version}_checksums.txt`,
-  binaryPath: (archiveName) => `${archiveName.replace(/\.(?:zip|tar\.gz)$/, "")}/bin/gh`
+  binaryPath: (archiveName, { os }) =>
+    os === "win32" ? "bin/gh.exe" : `${archiveName.replace(/\.(?:zip|tar\.gz)$/, "")}/bin/gh`
 }
 
 export const gitlabCliRelease: CliReleaseSpec = {
@@ -43,10 +48,11 @@ export const gitlabCliRelease: CliReleaseSpec = {
     const cpu = goArch(arch)
     if (cpu === undefined) return undefined
     if (os === "darwin" || os === "linux") return `${os}_${cpu}.tar.gz`
+    if (os === "win32") return `windows_${cpu}.zip`
     return undefined
   },
   checksumsName: () => "checksums.txt",
-  binaryPath: () => "bin/glab"
+  binaryPath: (_archiveName, { os }) => `bin/${cliFileName("glab", os)}`
 }
 
 export const archiveName = (spec: CliReleaseSpec, version: string, suffix: string): string =>

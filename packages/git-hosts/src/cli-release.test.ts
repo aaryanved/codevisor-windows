@@ -16,7 +16,9 @@ describe("CLI release assets", () => {
         ["darwin", "x64"],
         ["linux", "arm64"],
         ["linux", "x64"],
+        ["win32", "arm64"],
         ["win32", "x64"],
+        ["freebsd", "x64"],
         ["linux", "ia32"]
       ])
     ).toEqual([
@@ -24,9 +26,23 @@ describe("CLI release assets", () => {
       ["macOS_amd64.zip", "darwin_amd64.tar.gz"],
       ["linux_arm64.tar.gz", "linux_arm64.tar.gz"],
       ["linux_amd64.tar.gz", "linux_amd64.tar.gz"],
+      ["windows_arm64.zip", "windows_arm64.zip"],
+      ["windows_amd64.zip", "windows_amd64.zip"],
       [undefined, undefined],
       [undefined, undefined]
     ])
+  })
+
+  it("knows where each archive keeps its program", () => {
+    const linux = { os: "linux", arch: "x64" } as const
+    const windows = { os: "win32", arch: "x64" } as const
+
+    expect(githubCliRelease.binaryPath("gh_1_linux_amd64.tar.gz", linux)).toBe(
+      "gh_1_linux_amd64/bin/gh"
+    )
+    expect(githubCliRelease.binaryPath("gh_1_windows_amd64.zip", windows)).toBe("bin/gh.exe")
+    expect(gitlabCliRelease.binaryPath("glab_1_linux_amd64.tar.gz", linux)).toBe("bin/glab")
+    expect(gitlabCliRelease.binaryPath("glab_1_windows_amd64.zip", windows)).toBe("bin/glab.exe")
   })
 
   it("reads an archive's checksum from a release checksums file", () => {

@@ -1,7 +1,8 @@
 import { accessSync, constants } from "node:fs"
-import { join } from "node:path"
+import { delimiter, join } from "node:path"
 
 import { runCli } from "./cli-process.js"
+import { cliFileName } from "./cli-release.js"
 import type { GitHostCli } from "./git-host.js"
 
 const versionTimeoutMs = 10_000
@@ -15,7 +16,7 @@ export const locateCli = (
   toolsDir?: string
 ): string | undefined =>
   searchDirectories(env, toolsDir)
-    .map((directory) => join(directory, command))
+    .map((directory) => join(directory, cliFileName(command, process.platform)))
     .find(isExecutable)
 
 export const detectCli = async (
@@ -38,10 +39,21 @@ const searchDirectories = (
   env: NodeJS.ProcessEnv,
   toolsDir: string | undefined
 ): ReadonlyArray<string> => {
-  const onPath = (env.PATH ?? "").split(":").filter((directory) => directory.length > 0)
+  const onPath = (searchPath(env) ?? "")
+    .split(delimiter)
+    .filter((directory) => directory.length > 0)
   if (toolsDir === undefined) return onPath
 
   return [...onPath, managedBin(toolsDir)]
+}
+
+const searchPath = (env: NodeJS.ProcessEnv): string | undefined => {
+  if (process.platform !== "win32") return env.PATH
+
+  const name = Object.keys(env)
+    .toSorted()
+    .find((key) => key.toUpperCase() === "PATH")
+  return name === undefined ? undefined : env[name]?.replaceAll('"', "")
 }
 
 const isExecutable = (path: string): boolean => {

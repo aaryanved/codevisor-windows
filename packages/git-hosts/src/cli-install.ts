@@ -1,7 +1,8 @@
 import { execFile } from "node:child_process"
 import { createHash, randomUUID } from "node:crypto"
-import { mkdir, mkdtemp, readdir, rename, rm, symlink, writeFile } from "node:fs/promises"
+import { link, mkdir, mkdtemp, readdir, rename, rm, symlink, writeFile } from "node:fs/promises"
 import { basename, join } from "node:path"
+import { setTimeout as delay } from "node:timers/promises"
 import { promisify } from "node:util"
 
 import { describeCli, managedBin } from "./cli-detect.js"
@@ -26,6 +27,8 @@ const metadataTimeoutMs = 30_000
 const archiveTimeoutMs = 5 * 60_000
 const releaseTag = /^v(\d+\.\d+\.\d+)$/
 const execFileAsync = promisify(execFile)
+const removal = { recursive: true, force: true, maxRetries: 10 } as const
+const fileInUse = new Set(["EACCES", "EBUSY", "EPERM"])
 
 export const makeCliInstaller = (
   spec: CliReleaseSpec,
@@ -51,11 +54,12 @@ const installCli = async (
   const release = await latestRelease(spec, tools, suffix)
   const archive = await verifiedArchive(spec, tools, release)
 
-  const installed = await unpack(spec, toolsDir, release, archive)
-  await linkCli(toolsDir, spec.command, join(installed, spec.binaryPath(release.archive)))
+  const installed = await unpack(spec, toolsDir, release, archive, tools.platform)
+  const binary = join(installed, spec.binaryPath(release.archive, tools.platform))
+  const path = await linkCli(toolsDir, binary, tools.platform)
   await pruneOtherVersions(toolsDir, spec.command, release.version)
 
-  return runnableCli(spec, toolsDir, env)
+  return runnableCli(spec, path, env)
 }
 
 const requireToolsDir = (spec: CliReleaseSpec, tools: CliTools): string => {
@@ -111,19 +115,20 @@ const unpack = async (
   spec: CliReleaseSpec,
   toolsDir: string,
   release: CliRelease,
-  archive: Buffer
+  archive: Buffer,
+  { os }: CliPlatform
 ): Promise<string> => {
   await mkdir(toolsDir, { recursive: true })
   const staging = await mkdtemp(join(toolsDir, ".install-"))
   try {
     const unpacked = await extract(spec, staging, release.archive, archive)
     const target = join(toolsDir, spec.command, release.version)
-    await rm(target, { recursive: true, force: true })
+    await rm(target, removal)
     await mkdir(join(toolsDir, spec.command), { recursive: true })
-    await rename(unpacked, target)
+    await renameWhenFree(unpacked, target, os)
     return target
   } finally {
-    await rm(staging, { recursive: true, force: true })
+    await rm(staging, removal)
   }
 }
 
@@ -138,20 +143,46 @@ const extract = async (
   await writeFile(archivePath, archive)
   await mkdir(unpacked)
   try {
-    await execFileAsync("tar", ["-xf", archivePath, "-C", unpacked])
+    await execFileAsync(tarCommand(), ["-xf", archivePath, "-C", unpacked])
   } catch {
     throw new CliInstallError(`Couldn't unpack the ${spec.cliName} download.`)
   }
   return unpacked
 }
 
-const linkCli = async (toolsDir: string, command: string, binary: string): Promise<void> => {
+const tarCommand = (): string =>
+  process.platform === "win32"
+    ? join(process.env.SystemRoot ?? "C:\\Windows", "System32", "tar.exe")
+    : "tar"
+
+const linkCli = async (toolsDir: string, binary: string, { os }: CliPlatform): Promise<string> => {
   const bin = managedBin(toolsDir)
+  const path = join(bin, basename(binary))
   await mkdir(bin, { recursive: true })
-  const pending = join(bin, `.${command}-${randomUUID()}`)
-  await symlink(binary, pending)
-  await rename(pending, join(bin, command))
+  const pending = join(bin, `.${basename(binary)}-${randomUUID()}`)
+  const place = os === "win32" ? link : symlink
+  await place(binary, pending)
+  await renameWhenFree(pending, path, os)
+  return path
 }
+
+const renameWhenFree = async (
+  from: string,
+  to: string,
+  os: NodeJS.Platform,
+  attempt = 1
+): Promise<void> => {
+  try {
+    await rename(from, to)
+  } catch (cause) {
+    if (os !== "win32" || attempt === 10 || !isFileInUse(cause)) throw cause
+    await delay(attempt * 50)
+    await renameWhenFree(from, to, os, attempt + 1)
+  }
+}
+
+const isFileInUse = (cause: unknown): boolean =>
+  cause instanceof Error && "code" in cause && fileInUse.has(String(cause.code))
 
 const pruneOtherVersions = async (
   toolsDir: string,
@@ -160,17 +191,15 @@ const pruneOtherVersions = async (
 ): Promise<void> => {
   const versions = await readdir(join(toolsDir, command))
   const stale = versions.filter((name) => name !== version)
-  await Promise.all(
-    stale.map((name) => rm(join(toolsDir, command, name), { recursive: true, force: true }))
-  )
+  await Promise.all(stale.map((name) => rm(join(toolsDir, command, name), removal)))
 }
 
 const runnableCli = async (
   spec: CliReleaseSpec,
-  toolsDir: string,
+  path: string,
   env: NodeJS.ProcessEnv
 ): Promise<GitHostCli> => {
-  const cli = await describeCli(join(managedBin(toolsDir), spec.command), env)
+  const cli = await describeCli(path, env)
   if (cli.version !== undefined) return cli
 
   throw new CliInstallError(`${spec.cliName} was installed but doesn't run.`)

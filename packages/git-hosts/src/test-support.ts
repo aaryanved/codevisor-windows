@@ -18,7 +18,7 @@ import { onTestFinished } from "vitest"
 
 export const testTempDir = (prefix: string): string => {
   const root = mkdtempSync(join(tmpdir(), prefix))
-  onTestFinished(() => rmSync(root, { recursive: true, force: true }))
+  onTestFinished(() => rmSync(root, { recursive: true, force: true, maxRetries: 10 }))
   return root
 }
 

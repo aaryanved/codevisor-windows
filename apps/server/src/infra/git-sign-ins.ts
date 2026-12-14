@@ -77,7 +77,7 @@ const putOnPath = async (
   cli: GitHostCli,
   env: NodeJS.ProcessEnv
 ): Promise<void> => {
-  if (pathDirectories(env).includes(dirname(cli.path))) return
+  if (process.platform === "win32" || pathDirectories(env).includes(dirname(cli.path))) return
 
   const userBin = join(env.HOME ?? homedir(), ".local", "bin")
   await mkdir(userBin, { recursive: true })

@@ -1,7 +1,17 @@
-import { existsSync, readdirSync, realpathSync } from "node:fs"
-import { join } from "node:path"
+import { execFileSync, spawn } from "node:child_process"
+import { once } from "node:events"
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  statSync
+} from "node:fs"
+import { dirname, join } from "node:path"
 
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, onTestFinished, vi } from "vitest"
 
 import { CliInstallError } from "./cli-install.js"
 import type { CliPlatform } from "./cli-release.js"
@@ -35,6 +45,17 @@ const ghRoutes = (
   [`${releases}/download/v${version}/gh_${version}_checksums.txt`]: { body: checksums },
   [`${releases}/download/v${version}/${archive.name}`]: { body: archive.bytes }
 })
+
+const windowsGhRoutes = (version: string): Record<string, ReleaseRoute> => {
+  const system = join(process.env.SystemRoot ?? "C:\\Windows", "System32")
+  const root = testTempDir("codevisor-fake-release-")
+  const name = `gh_${version}_windows_amd64.zip`
+  mkdirSync(join(root, "bin"))
+  copyFileSync(join(system, "curl.exe"), join(root, "bin", "gh.exe"))
+  execFileSync(join(system, "tar.exe"), ["--format", "zip", "-cf", name, "bin"], { cwd: root })
+  const bytes = readFileSync(join(root, name))
+  return ghRoutes(version, { name, bytes, sha256: sha256Of(bytes) })
+}
 
 const githubWith = async (routes: Record<string, ReleaseRoute>, platform = linux) => {
   const server = await startReleaseServer(routes)
@@ -182,9 +203,9 @@ describe("installing a git host CLI", () => {
 
   it("won't install on an unknown platform or a server without a tools directory", async () => {
     const { server } = await githubWith({})
-    const windows = githubHost({
+    const freebsd = githubHost({
       toolsDir: testTempDir("codevisor-tools-"),
-      platform: { os: "win32", arch: "x64" },
+      platform: { os: "freebsd", arch: "x64" },
       releasesUrl: server.url
     })
     const ia32 = githubHost({
@@ -194,8 +215,8 @@ describe("installing a git host CLI", () => {
     })
     const pathOnly = githubHost({ platform: linux, releasesUrl: server.url })
 
-    expect(await installFailure(windows.install(emptyEnv()))).toBe(
-      "GitHub CLI can't be installed on win32 x64."
+    expect(await installFailure(freebsd.install(emptyEnv()))).toBe(
+      "GitHub CLI can't be installed on freebsd x64."
     )
     expect(await installFailure(ia32.install(emptyEnv()))).toBe(
       "GitHub CLI can't be installed on linux ia32."
@@ -217,6 +238,53 @@ describe("installing a git host CLI", () => {
 
     expect(await host.install(emptyEnv())).toMatchObject({ version: "9.1.0" })
   })
+
+  it.runIf(process.platform === "win32")(
+    "installs gh's Windows zip, finds it, and replaces it with a newer one",
+    async () => {
+      const windows: CliPlatform = { os: "win32", arch: "x64" }
+      const routes = windowsGhRoutes("9.1.0")
+      const { host, toolsDir } = await githubWith(routes, windows)
+      const env = { Path: testTempDir("codevisor-empty-bin-") }
+
+      const installed = await host.install(env)
+      const found = await host.detect(env)
+      Object.assign(routes, windowsGhRoutes("9.2.0"))
+      await host.install(env)
+
+      expect(installed.path).toBe(join(toolsDir, "bin", "gh.exe"))
+      expect(installed.version).toMatch(/^\d+\.\d+\.\d+$/)
+      expect(found).toEqual(installed)
+      expect(await host.detect({ Path: `;"${dirname(installed.path)}"` })).toEqual(installed)
+      expect(readdirSync(join(toolsDir, "gh"))).toEqual(["9.2.0"])
+      expect(readdirSync(join(toolsDir, "bin"))).toEqual(["gh.exe"])
+    }
+  )
+
+  it.runIf(process.platform === "win32")(
+    "replaces a gh that's running, and drops its files once it stops",
+    async () => {
+      const routes = windowsGhRoutes("9.1.0")
+      const { host, toolsDir } = await githubWith(routes, { os: "win32", arch: "x64" })
+      const { path } = await host.install({})
+      const running = spawn(path, ["--config", "-"], { stdio: ["pipe", "ignore", "ignore"] })
+      onTestFinished(() => {
+        running.kill()
+      })
+      await once(running, "spawn")
+      const old = statSync(path, { bigint: true }).ino
+
+      Object.assign(routes, windowsGhRoutes("9.2.0"))
+      const updated = host.install({})
+      await vi.waitFor(() => expect(statSync(path, { bigint: true }).ino).not.toBe(old), {
+        timeout: 10_000
+      })
+      running.kill()
+      await updated
+
+      expect(readdirSync(join(toolsDir, "gh"))).toEqual(["9.2.0"])
+    }
+  )
 
   it("installs glab from GitLab's release downloads", async () => {
     const archive = fakeArchive(

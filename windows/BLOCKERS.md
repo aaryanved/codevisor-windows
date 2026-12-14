@@ -69,3 +69,10 @@ Steps when you're at the machine:
    `/v1/harnesses`. Either a throwaway account or an API key works.
 4. Tell me it's signed in. I'll run the chat checks: a reply, a follow-up, a
    question, a terminal, and the same for Codex once it's installed.
+
+## B7. PowerShell 7 for testing (optional)
+
+The install script and the command runner are tested on Windows PowerShell 5.1
+only, because PowerShell 7 isn't installed here. `install-windows.test.mjs`
+also runs on `pwsh` when it is on PATH. To cover it, install PowerShell 7
+(`winget install Microsoft.PowerShell`) and say so.

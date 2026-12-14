@@ -5,9 +5,10 @@ Updated: 2026-12-13
 ## Where we are
 
 M0.1 and M0.2 are done and on fork `main`. Windows CI runs on the fork. Phase
-1 is under way: thirteen branches, all on upstream `858d0056b`. The server boots
+1 is under way: nineteen branches, all on upstream `858d0056b`. The server boots
 on Windows, serves terminals, finds Claude Code and npm-installed Codex, and
-stops cleanly. No chat has run yet (B6).
+stops cleanly. It can be packaged, installed with a script and update itself.
+No chat has run yet (B6).
 
 ## In the middle of
 
@@ -15,10 +16,10 @@ stops cleanly. No chat has run yet (B6).
 
 ## Next three steps
 
-1. Port `runner-isolation` and `runner-event-crash`, which still fail on
-   Windows.
-2. The Windows server archive and its install script.
-3. Run commands from chats on Windows (`exec-tasks` uses `/bin/sh -lc`).
+1. Build from all branches again and repeat the real self-update.
+2. Check whether the background server opens console windows, and recognize a
+   stale `server.pid` in `codevisor start` and `codevisor stop`.
+3. Start the server at logon.
 
 ## How to work on this machine
 

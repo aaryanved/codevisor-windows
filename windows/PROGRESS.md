@@ -450,3 +450,55 @@ The attribution check in `push.sh` now skips commits that are already in
   date, Claude Code 2.1.322 with 2.1.346 available, npm for Pi and OpenCode, uv
   for OpenHands, and only a hint for Cursor and Antigravity.
 - Startup took 95 s while the pre-push checks ran and 19 s on the next boot.
+
+## 2026-12-13: Commands from other machines, and a Windows server archive
+
+- `windows/exec-commands`: five tests run real commands in Windows PowerShell
+  5.1. Review found that a successful command writing to stderr with `2>&1`
+  was reported as failed, and that a timed-out command could hang for 40 s
+  while a leftover program held its output. Both were reproduced and fixed.
+  PowerShell 7 isn't installed here and wasn't tested.
+- `windows/server-archive`: `build-server-runtime.sh` and
+  `build-server-archive.sh` run on Windows and make a 146 MB
+  `codevisor-server-win32-x64.tar.gz`. Its smoke test passes.
+- The archive was built from all fifteen branches and installed into a folder
+  with a space in its name, using the install script in progress:
+
+```
+install exit 0   (26 s)
+Codevisor server is running on port 47999 (pid 9076)
+{"ok":true,"version":"0.0.0-win","database":"ready","git":"ready", …}
+GET /v1/bot-mascots/rive -> 200, 5260097 bytes
+```
+
+- Installing again over the running server stopped it, replaced it and started
+  the new one (115 s). `codevisor stop` then exited 0.
+- First start 68 s, later start 11 s.
+
+## 2026-12-13: Installing, stopping and updating the server
+
+- `windows/install-script`: 16 tests on Windows PowerShell 5.1. The first
+  version failed 7 of the 13 tests written after its review, among them one
+  where it would have ended an unrelated program with a reused process id.
+  Real installs, and upgrades over a running server, work.
+- `windows/terminal-hang-up`: found by the Windows isolation test. With a
+  terminal open, the runner's shutdown stopped at "Signals not supported on
+  windows", so sessions weren't closed and processes weren't cleaned up.
+- `windows/runner-tests`: programs the runner starts can't see its connection
+  to the server on Windows. Making the pipe inheritable on purpose fails the
+  test.
+- `windows/self-update`: a server built from all nineteen branches updated
+  itself from a local feed, with every other address blocked:
+
+```
+Updating 0.0.0-win → 0.0.1
+Codevisor server updated to 0.0.1
+real 1m29.893s, exit 0
+```
+
+The replaced version was gone 25 s later. The review fixes made after that
+run (unique folder names, renames tried again) are covered by tests but not
+yet by another real update.
+
+- One of those tests timed out once at 5 s and then passed six times in about
+  0.4 s. The cause wasn't found. It now has a 30 s limit.

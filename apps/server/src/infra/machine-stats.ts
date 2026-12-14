@@ -133,13 +133,14 @@ const systemGpu = async (): Promise<GpuReading | undefined> => {
         ).stdout
       )
     }
-    if (process.platform === "linux") {
+    if (process.platform === "linux" || process.platform === "win32") {
       return nvidiaGpu(
         (
-          await execFileAsync("nvidia-smi", [
-            "--query-gpu=utilization.gpu,name",
-            "--format=csv,noheader,nounits"
-          ])
+          await execFileAsync(
+            "nvidia-smi",
+            ["--query-gpu=utilization.gpu,name", "--format=csv,noheader,nounits"],
+            { windowsHide: true }
+          )
         ).stdout
       )
     }

@@ -1,6 +1,6 @@
 import { mkdtempSync, mkdirSync, rmSync, utimesSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
-import { join } from "node:path"
+import { join, sep } from "node:path"
 
 import { afterAll, describe, expect, it } from "vitest"
 
@@ -35,6 +35,8 @@ describe("preferHarnessSessionTitles", () => {
   })
 })
 
+const withSlashes = (path: string): string => path.replaceAll(sep, "/")
+
 const makeFakeFs = (
   files: Record<string, string>,
   existingDirectories: ReadonlyArray<string>,
@@ -50,7 +52,7 @@ const makeFakeFs = (
   return {
     listDirectory: (path) => {
       const names = new Set<string>()
-      const prefix = `${path}/`
+      const prefix = `${withSlashes(path)}/`
       for (const candidate of [...Object.keys(files), ...directories]) {
         if (candidate.startsWith(prefix)) {
           const name = candidate.slice(prefix.length).split("/", 1).join("")
@@ -59,7 +61,8 @@ const makeFakeFs = (
       }
       return Promise.resolve([...names])
     },
-    statFile: (path) => {
+    statFile: (target) => {
+      const path = withSlashes(target)
       if (files[path] !== undefined) {
         return Promise.resolve({ mtimeMs: mtimes[path] ?? 1_000, isDirectory: false })
       }
@@ -69,10 +72,10 @@ const makeFakeFs = (
       return Promise.resolve(undefined)
     },
     readHead: (path, maxBytes) => {
-      const body = files[path]
+      const body = files[withSlashes(path)]
       return Promise.resolve(body === undefined ? undefined : body.slice(0, maxBytes))
     },
-    directoryExists: (path) => Promise.resolve(directories.has(path))
+    directoryExists: (path) => Promise.resolve(directories.has(withSlashes(path)))
   }
 }
 

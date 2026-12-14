@@ -1,4 +1,11 @@
-import { mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from "node:fs"
+import {
+  copyFileSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  symlinkSync,
+  writeFileSync
+} from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
@@ -15,18 +22,18 @@ export const fixtureCatalogOptions = (): Pick<PluginCatalogOptions, "moduleDirec
   tempDirs.push(root)
   const plugins = join(root, "plugins")
   mkdirSync(plugins)
-  linkRepositoryPlugins(plugins)
+  addRepositoryPlugins(plugins)
   for (const name of fixtureNames) writeFixture(plugins, name)
   return { moduleDirectory: join(root, "packages", "plugins", "dist", "catalog") }
 }
 
-const linkRepositoryPlugins = (plugins: string): void => {
-  symlinkSync(join(repositoryPlugins, "popular.json"), join(plugins, "popular.json"))
+const addRepositoryPlugins = (plugins: string): void => {
+  copyFileSync(join(repositoryPlugins, "popular.json"), join(plugins, "popular.json"))
+  const repositoryTestEvents = join(repositoryPlugins, "test-events")
   const testEvents = join(plugins, "test-events")
   mkdirSync(testEvents)
-  for (const entry of ["server.json", "dist"]) {
-    symlinkSync(join(repositoryPlugins, "test-events", entry), join(testEvents, entry))
-  }
+  copyFileSync(join(repositoryTestEvents, "server.json"), join(testEvents, "server.json"))
+  symlinkSync(join(repositoryTestEvents, "dist"), join(testEvents, "dist"), "junction")
 }
 
 const writeFixture = (plugins: string, name: string): void => {

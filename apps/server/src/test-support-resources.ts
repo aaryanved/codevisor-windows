@@ -1,4 +1,4 @@
-import { rmSync } from "node:fs"
+import { rm } from "node:fs/promises"
 
 import type { CodevisorDatabaseService } from "@codevisor/db"
 import type { makeMcpManager } from "@codevisor/mcp"
@@ -12,6 +12,8 @@ export const runningServers: Array<RunningCodevisorServer> = []
 export const databases: Array<CodevisorDatabaseService> = []
 export const mcpManagers: Array<ReturnType<typeof makeMcpManager>> = []
 
+const deleteRetries = process.platform === "win32" ? 10 : 0
+
 export const blockExternalFetch = (): void => {
   vi.stubGlobal("fetch", localFetch)
 }
@@ -21,7 +23,9 @@ export const closeTestResources = async (): Promise<void> => {
     ...(await closeServers()),
     ...(await closeEach(mcpManagers, (mcp) => mcp.close())),
     ...(await closeEach(databases, (database) => Effect.runPromise(database.close))),
-    ...(await closeEach(tempDirs, (dir) => rmSync(dir, { force: true, recursive: true }))),
+    ...(await closeEach(tempDirs, (dir) =>
+      rm(dir, { force: true, recursive: true, maxRetries: deleteRetries })
+    )),
     ...(await attempt(() => vi.unstubAllGlobals()))
   ]
   if (failures.length > 0) throw new AggregateError(failures, "Cleaning up test resources failed")

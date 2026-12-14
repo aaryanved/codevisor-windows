@@ -1,5 +1,5 @@
 import { homedir } from "node:os"
-import { join } from "node:path"
+import { join, resolve } from "node:path"
 
 import { afterEach, describe, expect, it } from "vitest"
 
@@ -44,24 +44,26 @@ describe("server data layout", () => {
     for (const platform of ["darwin", "linux"]) {
       const context = { ...root, platform, uid: 501, home: "/home/person" }
       expect(resolveServerDataLayout(undefined, context)).toEqual({
-        databasePath: "/home/person/.codevisor/data/codevisor-server.sqlite"
+        databasePath: resolve("/home/person/.codevisor/data/codevisor-server.sqlite")
       })
-      expect(resolveServerDataLayout(legacy, context)).toEqual({ databasePath: legacy })
+      expect(resolveServerDataLayout(legacy, context)).toEqual({
+        databasePath: resolve(legacy)
+      })
     }
     expect(resolveServerDataLayout(legacy, { ...root, platform: "darwin" })).toEqual({
-      databasePath: legacy
+      databasePath: resolve(legacy)
     })
   })
 
   it("honors explicit database and environment overrides without migrating them", () => {
     expect(resolveServerDataLayout("/custom/server.db", root)).toEqual({
-      databasePath: "/custom/server.db"
+      databasePath: resolve("/custom/server.db")
     })
     expect(resolveServerDataLayout(undefined, { ...root, dataDirectory: "/custom/data" })).toEqual({
-      databasePath: "/custom/data/codevisor-server.sqlite"
+      databasePath: resolve("/custom/data/codevisor-server.sqlite")
     })
     expect(resolveServerDataLayout(legacy, { ...root, dataDirectory: "/custom/data" })).toEqual({
-      databasePath: legacy
+      databasePath: resolve(legacy)
     })
   })
 })
@@ -83,7 +85,7 @@ describe("canonical data directory", () => {
   it("honors the CODEVISOR_DATA_DIR override", () => {
     process.env["CODEVISOR_DATA_DIR"] = "/tmp/custom-data"
     expect(resolveDataDir()).toBe("/tmp/custom-data")
-    expect(defaultDatabasePath()).toBe("/tmp/custom-data/codevisor-server.sqlite")
+    expect(defaultDatabasePath()).toBe(join("/tmp/custom-data", "codevisor-server.sqlite"))
   })
 
   it("honors the CODEVISOR_LOGS_DIR override", () => {

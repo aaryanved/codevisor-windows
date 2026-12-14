@@ -52,7 +52,7 @@ describe("plugin catalog", () => {
     expect(catalog.resolver.launch("dev.codevisor/alerts")).toEqual({
       transport: "stdio",
       command: fixture.options.execPath,
-      args: [expect.stringMatching(/\/plugins\/alerts\/dist\/main\.js$/)]
+      args: [expect.stringMatching(/[\\/]plugins[\\/]alerts[\\/]dist[\\/]main\.js$/)]
     })
     expect(catalog.resolver.launch("io.example/tickets")).toBeUndefined()
   })

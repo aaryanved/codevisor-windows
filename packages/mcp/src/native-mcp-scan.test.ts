@@ -202,7 +202,7 @@ args = ["-y", "docs-mcp"]
     )
     const scan = await manager.scan()
     const opencode = harnessGroup(scan, "opencode")
-    expect(opencode.configPath).toBe("/xdg/opencode/opencode.json")
+    expect(opencode.configPath).toBe(join("/xdg", "opencode", "opencode.json"))
     expect(opencode.servers).toHaveLength(1)
   })
 
@@ -217,7 +217,7 @@ command = "docs-mcp"
     )
     const scan = await manager.scan()
     const codex = harnessGroup(scan, "codex")
-    expect(codex.configPath).toBe("/codex-home/config.toml")
+    expect(codex.configPath).toBe(join("/codex-home", "config.toml"))
     expect(codex.servers).toHaveLength(1)
   })
 
@@ -297,7 +297,7 @@ command = "docs-mcp"
   it("stringifies non-Error read failures", async () => {
     const fs: NativeConfigFileSystem = {
       readFile: async (path) => {
-        if (path === `${HOME}/.claude.json`) {
+        if (path === join(HOME, ".claude.json")) {
           throw "permission denied"
         }
         return undefined
@@ -357,7 +357,7 @@ command = "docs-mcp"
     expect(claude.exists).toBe(false)
     expect(claude.servers).toHaveLength(1)
     expect(claude.servers[0]).toMatchObject({
-      configPath: "/proj/app/.mcp.json",
+      configPath: join("/proj", "app", ".mcp.json"),
       scope: "project",
       supportsDisable: false,
       supportsRemove: false
@@ -375,7 +375,9 @@ command = "docs-mcp"
     const scan = await manager.scan()
     const claude = harnessGroup(scan, "claude-code")
     expect(claude.error).toBeUndefined()
-    expect(claude.servers.map((server) => server.configPath)).toEqual(["/proj/lib/.mcp.json"])
+    expect(claude.servers.map((server) => server.configPath)).toEqual([
+      join("/proj", "lib", ".mcp.json")
+    ])
   })
 
   it("sorts candidates by name", async () => {

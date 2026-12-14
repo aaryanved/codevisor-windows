@@ -1,3 +1,5 @@
+import { join } from "node:path"
+
 import { Effect } from "effect"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
@@ -24,8 +26,8 @@ describe("destructive native operations", () => {
       manager.removeServer("claude-code", "b")
     ])
     expect(fileJson(files, path)).toEqual(expect.objectContaining({ mcpServers: {} }))
-    const backup = await run(db.getNativeConfigBackup(path))
-    expect(files[backup!.backupPath]).toBe(original)
+    const backup = await run(db.getNativeConfigBackup(join(path)))
+    expect(fileText(files, backup!.backupPath)).toBe(original)
     expect(await manager.listRemovals()).toHaveLength(2)
   })
 
@@ -95,7 +97,7 @@ model = "gpt-5.1"
     const { manager } = await testManager(files)
     const result = await manager.removeServer("claude-code", "docs")
     expect(result.removal).toMatchObject({
-      configPath: `${HOME}/.claude.json`,
+      configPath: join(HOME, ".claude.json"),
       harnessId: "claude-code",
       serverName: "docs"
     })

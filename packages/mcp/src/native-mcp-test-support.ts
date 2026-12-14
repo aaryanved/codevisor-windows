@@ -1,6 +1,6 @@
 import { mkdtempSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
-import { join } from "node:path"
+import { join, sep } from "node:path"
 
 import { makeAgentRuntime } from "@codevisor/agent-runtime"
 import type { CreateMcpServerRequest, McpAuthDetection } from "@codevisor/api"
@@ -43,13 +43,16 @@ export const cleanupNativeMcpTests = async (): Promise<void> => {
 
 export const HOME = "/home/u"
 
+const withSlashes = (path: string): string => path.replaceAll(sep, "/")
+
 export const fakeFs = (files: Record<string, string | Error>): NativeConfigFileSystem => ({
   readFile: async (path) => {
-    const value = files[path]
+    const value = files[withSlashes(path)]
     if (value instanceof Error) throw value
     return value
   },
-  writeFileAtomic: async (path, content, expected) => {
+  writeFileAtomic: async (target, content, expected) => {
+    const path = withSlashes(target)
     if (expected !== undefined && files[path] !== expected.content)
       throw new NativeMcpError("Concurrent file edit", "conflict")
     files[path] = content
@@ -57,7 +60,7 @@ export const fakeFs = (files: Record<string, string | Error>): NativeConfigFileS
 })
 
 export const fileText = (files: Readonly<Record<string, string | Error>>, path: string): string => {
-  const content = files[path]
+  const content = files[withSlashes(path)]
   if (typeof content !== "string") throw new Error(`${path} holds no text`)
   return content
 }

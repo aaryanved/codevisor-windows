@@ -1,3 +1,5 @@
+import { join } from "node:path"
+
 import { describe, expect, it } from "vitest"
 
 import { resolveNativeConfigPath } from "./native-paths.js"
@@ -5,7 +7,7 @@ import { resolveNativeConfigPath } from "./native-paths.js"
 describe("resolveNativeConfigPath", () => {
   it("resolves ~/ paths against home", () => {
     expect(resolveNativeConfigPath("~/.claude/skills", { home: "/Users/u" })).toBe(
-      "/Users/u/.claude/skills"
+      join("/Users/u/.claude/skills")
     )
   })
 
@@ -15,13 +17,13 @@ describe("resolveNativeConfigPath", () => {
         env: { CODEX_HOME: "/opt/codex" },
         home: "/Users/u"
       })
-    ).toBe("/opt/codex/skills")
+    ).toBe(join("/opt/codex/skills"))
   })
 
   it("ignores empty CODEX_HOME", () => {
     expect(
       resolveNativeConfigPath("~/.codex/skills", { env: { CODEX_HOME: "" }, home: "/Users/u" })
-    ).toBe("/Users/u/.codex/skills")
+    ).toBe(join("/Users/u/.codex/skills"))
   })
 
   it("honors XDG_CONFIG_HOME for ~/.config paths", () => {
@@ -30,7 +32,7 @@ describe("resolveNativeConfigPath", () => {
         env: { XDG_CONFIG_HOME: "/xdg" },
         home: "/Users/u"
       })
-    ).toBe("/xdg/opencode/skills")
+    ).toBe(join("/xdg/opencode/skills"))
   })
 
   it("ignores empty XDG_CONFIG_HOME", () => {
@@ -39,7 +41,7 @@ describe("resolveNativeConfigPath", () => {
         env: { XDG_CONFIG_HOME: "" },
         home: "/Users/u"
       })
-    ).toBe("/Users/u/.config/opencode/skills")
+    ).toBe(join("/Users/u/.config/opencode/skills"))
   })
 
   it("passes through absolute paths", () => {

@@ -6,6 +6,7 @@ import { basename, dirname, join } from "node:path"
 import { PassThrough, type Readable } from "node:stream"
 import { pipeline } from "node:stream/promises"
 
+import { errorCode, FileError } from "./file-error.js"
 import { claimKeptBothPath } from "./kept-both.js"
 
 export interface ByteRange {
@@ -44,7 +45,7 @@ const placeStagedUpload = async (
   try {
     const path = await placement(target, conflict)
     if (conflict === "keepBoth") reserved = path
-    await rename(staged, path)
+    await rename(staged, path).catch((cause: unknown) => refusePlacement(path, cause))
     return path
   } catch (cause) {
     await discard(staged)
@@ -52,6 +53,18 @@ const placeStagedUpload = async (
     throw cause
   }
 }
+
+const refusePlacement = async (path: string, cause: unknown): Promise<never> => {
+  if (!mayBeBlockedByFolder(cause)) throw cause
+
+  const existing = await stat(path).catch(() => undefined)
+  if (existing?.isDirectory() !== true) throw cause
+
+  throw new FileError(`Something is already named ${path}`, "name_taken")
+}
+
+const mayBeBlockedByFolder = (cause: unknown): boolean =>
+  process.platform === "win32" && errorCode(cause) === "EPERM"
 
 const placement = async (target: string, conflict: UploadConflict): Promise<string> => {
   if (conflict === "replace") return target

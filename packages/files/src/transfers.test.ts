@@ -83,7 +83,10 @@ describe("file transfers on this machine", () => {
     )
 
     expect(broken).toMatchObject({ message: "The upload stopped before it finished" })
-    expect(blocked).toHaveProperty("code")
+    expect(blocked).toMatchObject({
+      code: process.platform === "win32" ? "name_taken" : "EISDIR"
+    })
+    expect(readFileSync(join(root, "taken", "inside.txt"), "utf8")).toBe("kept")
     expect(readdirSync(root)).toEqual(["taken"])
   })
 

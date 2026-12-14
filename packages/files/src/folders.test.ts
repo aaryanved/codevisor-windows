@@ -83,6 +83,16 @@ describe("folders on this machine", () => {
     expect(readdirSync(root)).toEqual([])
   })
 
+  it("renames a file to the same name in another case", async () => {
+    const root = tempRoot()
+    writeFileSync(join(root, "draft.txt"), "draft")
+
+    expect(await moveItem(join(root, "draft.txt"), join(root, "Draft.txt"))).toBe(
+      join(root, "Draft.txt")
+    )
+    expect(readdirSync(root)).toEqual(["Draft.txt"])
+  })
+
   it("describes paths and the machine's home", async () => {
     const root = tempRoot()
     writeFileSync(join(root, "file.txt"), "12345")

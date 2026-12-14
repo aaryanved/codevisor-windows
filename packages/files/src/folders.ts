@@ -54,7 +54,7 @@ export const moveItem = async (from: string, to: string): Promise<string> => {
 }
 
 const requireFreeDestination = async (from: string, to: string): Promise<void> => {
-  const existing = await lstat(to).catch(() => undefined)
+  const existing = await lstat(to, { bigint: true }).catch(() => undefined)
   if (existing === undefined) return
   if (await isSameItem(from, existing)) return
   throw new FileError(`Something is already named ${to}`, "name_taken")
@@ -62,9 +62,9 @@ const requireFreeDestination = async (from: string, to: string): Promise<void> =
 
 const isSameItem = async (
   from: string,
-  existing: { readonly dev: number; readonly ino: number }
+  existing: { readonly dev: bigint; readonly ino: bigint }
 ): Promise<boolean> => {
-  const source = await lstat(from).catch(() => undefined)
+  const source = await lstat(from, { bigint: true }).catch(() => undefined)
   return source !== undefined && source.dev === existing.dev && source.ino === existing.ino
 }
 

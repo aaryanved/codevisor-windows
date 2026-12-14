@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto"
 import { chmodSync, mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
-import { dirname, join } from "node:path"
+import { dirname, isAbsolute, join } from "node:path"
 import { pathToFileURL } from "node:url"
 
 import { decode } from "@codevisor/api"
@@ -16,6 +16,15 @@ const decodeListing = decode(
 )
 
 describe("fs routes", () => {
+  it("lists a root folder without a parent", async () => {
+    const { server } = await start()
+
+    const listing = await jsonRequest(server, "/v1/fs/list?path=/")
+
+    expect(listing.status).toBe(200)
+    expect(field(listing.body, "parent")).toBeNull()
+  })
+
   it("lists directories for the remote project picker", async () => {
     const { server } = await start()
     const root = mkdtempSync(join(tmpdir(), "codevisor-fs-"))
@@ -44,10 +53,7 @@ describe("fs routes", () => {
 
     const home = await jsonRequest(server, "/v1/fs/list")
     expect(home.status).toBe(200)
-    expect(decode(Schema.String)(field(home.body, "path")).startsWith("/")).toBe(true)
-
-    const rootListing = await jsonRequest(server, "/v1/fs/list?path=/")
-    expect(field(rootListing.body, "parent")).toBeNull()
+    expect(isAbsolute(decode(Schema.String)(field(home.body, "path")))).toBe(true)
 
     const homeChild = await jsonRequest(server, "/v1/fs/list?path=%7E%2F")
     expect(homeChild.status).toBe(200)

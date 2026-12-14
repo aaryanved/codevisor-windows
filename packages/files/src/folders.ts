@@ -36,11 +36,16 @@ export const listFolders = async (
 
 export const makeFolder = async (path: string, keepBoth: boolean): Promise<string> => {
   if (!keepBoth) {
-    await mkdir(path, { recursive: true })
+    await ensureFolder(path)
     return path
   }
-  await mkdir(dirname(path), { recursive: true })
+  await ensureFolder(dirname(path))
   return claimKeptBothPath(path, "folder", createSingleFolder)
+}
+
+const ensureFolder = async (path: string): Promise<void> => {
+  const isRoot = dirname(path) === path
+  if (!isRoot) await mkdir(path, { recursive: true })
 }
 
 const createSingleFolder = async (path: string): Promise<void> => {

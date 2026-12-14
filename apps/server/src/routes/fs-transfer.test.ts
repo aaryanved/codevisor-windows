@@ -28,18 +28,18 @@ const upload = (
   return fetch(`${baseUrl}/v1/fs/file?${query}`, { method: "PUT", body })
 }
 
-const names = (path: string, shape: "file" | "folder") =>
-  [...keptBothCandidates(path, shape)].slice(0, 3)
+const inFolder = (...names: ReadonlyArray<string>) => names.map((name) => join("/a", name))
+
+const names = (name: string, shape: "file" | "folder") =>
+  [...keptBothCandidates(join("/a", name), shape)].slice(0, 3)
 
 describe("fs transfer routes", () => {
   it("names copies the way Finder does", () => {
-    expect(names("/a/report.pdf", "file")).toEqual([
-      "/a/report.pdf",
-      "/a/report 2.pdf",
-      "/a/report 3.pdf"
-    ])
-    expect(names("/a/.env", "file")).toEqual(["/a/.env", "/a/.env 2", "/a/.env 3"])
-    expect(names("/a/my.site", "folder")).toEqual(["/a/my.site", "/a/my.site 2", "/a/my.site 3"])
+    expect(names("report.pdf", "file")).toEqual(
+      inFolder("report.pdf", "report 2.pdf", "report 3.pdf")
+    )
+    expect(names(".env", "file")).toEqual(inFolder(".env", ".env 2", ".env 3"))
+    expect(names("my.site", "folder")).toEqual(inFolder("my.site", "my.site 2", "my.site 3"))
   })
 
   it("uploads files beside existing ones, into new folders, or over them", async () => {
@@ -116,10 +116,9 @@ describe("fs transfer routes", () => {
     expect(response.status).toBe(200)
     expect(response.headers.get("content-type")).toBe("application/x-tar")
 
-    const archive = join(tempRoot("codevisor-fs-archive-out-"), "site.tar")
-    writeFileSync(archive, Buffer.from(await response.arrayBuffer()))
     const extracted = tempRoot("codevisor-fs-archive-extract-")
-    await run("tar", ["-x", "-f", archive, "-C", extracted])
+    writeFileSync(join(extracted, "site.tar"), Buffer.from(await response.arrayBuffer()))
+    await run("tar", ["-x", "-f", "site.tar"], { cwd: extracted })
     expect(readFileSync(join(extracted, "site", "index.html"), "utf8")).toBe("<h1>hi</h1>")
     expect(readFileSync(join(extracted, "site", "assets", "app.js"), "utf8")).toBe("run()")
 

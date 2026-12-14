@@ -2,6 +2,8 @@ import { homedir } from "node:os"
 import { extname, isAbsolute, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 
+import { isOnAnotherMachine } from "./fs-paths.js"
+
 export interface MarkdownFileReference {
   readonly start: number
   readonly end: number
@@ -96,16 +98,19 @@ export const markdownFileReferences = (source: string): ReadonlyArray<MarkdownFi
 export const localArtifactPath = (target: string, cwd: string | undefined): string | undefined => {
   if (target.startsWith("#") || target.startsWith("//")) return undefined
   try {
-    if (target.startsWith("file://")) return fileURLToPath(target)
-    if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(target)) return undefined
+    if (target.startsWith("file://")) return onThisMachine(fileURLToPath(target))
+    if (!isAbsolute(target) && /^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(target)) return undefined
     const decoded = decodeURIComponent(target)
-    if (decoded.startsWith("~/")) return resolve(homedir(), decoded.slice(2))
-    if (isAbsolute(decoded)) return decoded
+    if (decoded.startsWith("~/")) return onThisMachine(resolve(homedir(), decoded.slice(2)))
+    if (isAbsolute(decoded)) return onThisMachine(decoded)
     return cwd === undefined ? undefined : resolve(cwd, decoded)
   } catch {
     return undefined
   }
 }
+
+const onThisMachine = (path: string): string | undefined =>
+  isOnAnotherMachine(path) ? undefined : path
 
 const sourceExtensions = new Set([
   ".c",

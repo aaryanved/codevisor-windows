@@ -1,4 +1,4 @@
-import { join, resolve } from "node:path"
+import { dirname, isAbsolute, join, parse, relative, resolve } from "node:path"
 
 import { FileError, type FileErrorCode, type FileService } from "@codevisor/files"
 
@@ -18,11 +18,21 @@ export const expandFsPath = async (
   requested: string
 ): Promise<string> => {
   const expanded = await expandMachineHome(files, requested)
-  if (!expanded.startsWith("/")) {
+  if (!isAbsolute(expanded) || isDevicePath(expanded)) {
     throw new HttpFailure(400, `Path must be absolute: ${requested}`, "invalid_path")
   }
   return resolve(expanded)
 }
+
+const isDevicePath = (path: string): boolean => /^\\\\[?.]\\/.test(resolve(path))
+
+export const isRootFolder = (path: string): boolean => dirname(path) === path
+
+export const isRootOrHomeFolder = (path: string, home: string): boolean =>
+  isRootFolder(path) || relative(home, path) === ""
+
+export const isOnAnotherMachine = (path: string): boolean =>
+  parse(resolve(path)).root.startsWith("\\\\")
 
 const fileErrorStatus: Readonly<Record<FileErrorCode, number>> = {
   binary_file: 415,

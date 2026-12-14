@@ -14,7 +14,7 @@ import { routeFileDocuments } from "./file-documents.js"
 import { sendFilesystemArchive } from "./fs-archive.js"
 import { deleteFilesystemItems, moveFilesystemItem } from "./fs-edit.js"
 import { serveFilesystemFile } from "./fs-file.js"
-import { expandFsPath, fileFailure } from "./fs-paths.js"
+import { expandFsPath, fileFailure, isRootFolder } from "./fs-paths.js"
 import { readTextFile } from "./fs-read.js"
 import { receiveFilesystemFile } from "./fs-upload.js"
 import { routeGitReview } from "./git-review.js"
@@ -105,7 +105,7 @@ const listFilesystemDirectory = async (
     .catch((cause: unknown) => throwFilesystemListFailure(path, cause))
   const body: FsListResponse = {
     path,
-    parent: path === "/" ? null : dirname(path),
+    parent: isRootFolder(path) ? null : dirname(path),
     entries
   }
   writeJson(response, 200, body)

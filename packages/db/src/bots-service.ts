@@ -1,3 +1,5 @@
+import { join } from "node:path"
+
 import type { Bot, BotMascot } from "@codevisor/api"
 import { isoTimestamp } from "@codevisor/api"
 
@@ -53,7 +55,7 @@ export const makeBotsService = (
         projectId: project.project_id,
         folderName: project.folder_name,
         branch: project.branch,
-        path: `${rootPath}/${project.folder_name}`
+        path: join(rootPath, project.folder_name)
       })),
       isArchived: row.archived_at !== null,
       ...(row.archived_at === null ? {} : { archivedAt: row.archived_at }),

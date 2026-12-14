@@ -12,7 +12,7 @@ import {
   type CodevisorServerServices
 } from "../server-context.js"
 import { stringField } from "../unknown-values.js"
-import { expandMachineHome } from "./fs-paths.js"
+import { expandMachineHome, isOnAnotherMachine } from "./fs-paths.js"
 import { servedMediaPreview } from "./media-preview-response.js"
 
 const filesystemMimeTypes: Readonly<Record<string, string>> = {
@@ -64,10 +64,17 @@ const expandRequestedFilePath = async (
     throw new HttpFailure(400, "File path is required", "invalid_path")
   }
   if (!requested.startsWith("file://")) return expandMachineHome(services.files, requested)
+  const path = localFileUrlPath(requested)
+  if (path !== undefined) return path
+  throw new HttpFailure(400, `Invalid file URL: ${requested}`, "invalid_path")
+}
+
+const localFileUrlPath = (url: string): string | undefined => {
   try {
-    return fileURLToPath(requested)
+    const path = fileURLToPath(url)
+    return isOnAnotherMachine(path) ? undefined : path
   } catch {
-    throw new HttpFailure(400, `Invalid file URL: ${requested}`, "invalid_path")
+    return undefined
   }
 }
 

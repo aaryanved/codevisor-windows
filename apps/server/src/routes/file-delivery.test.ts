@@ -1,6 +1,6 @@
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
-import { join } from "node:path"
+import { join, resolve } from "node:path"
 
 import type { EventEnvelope } from "@codevisor/api"
 import { Effect } from "effect"
@@ -302,6 +302,6 @@ describe("file delivery", () => {
     expect(localArtifactPath("https://example.com/image.png", "/work")).toBeUndefined()
     expect(localArtifactPath("//example.com/image.png", "/work")).toBeUndefined()
     expect(localArtifactPath("#figure", "/work")).toBeUndefined()
-    expect(localArtifactPath("./image%20one.png", "/work")).toBe("/work/image one.png")
+    expect(localArtifactPath("./image%20one.png", "/work")).toBe(resolve("/work/image one.png"))
   })
 })

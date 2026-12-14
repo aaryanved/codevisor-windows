@@ -1,6 +1,6 @@
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs"
 import { homedir, tmpdir } from "node:os"
-import { join } from "node:path"
+import { join, parse } from "node:path"
 
 import { describe, expect, it, onTestFinished } from "vitest"
 
@@ -56,6 +56,12 @@ describe("folders on this machine", () => {
     expect(await makeFolder(join(root, "a", "b"), false)).toBe(join(root, "a", "b"))
     expect(await makeFolder(join(root, "a", "b"), true)).toBe(join(root, "a", "b 2"))
     expect(readdirSync(join(root, "a")).toSorted()).toEqual(["b", "b 2"])
+  })
+
+  it("has nothing to make for the root of a drive", async () => {
+    const { root } = parse(tmpdir())
+
+    expect(await makeFolder(root, false)).toBe(root)
   })
 
   it("moves an item unless something else already has its new name", async () => {

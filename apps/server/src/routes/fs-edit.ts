@@ -1,5 +1,4 @@
 import type { IncomingMessage, ServerResponse } from "node:http"
-import { dirname } from "node:path"
 
 import { FsDeleteRequest, FsMoveRequest } from "@codevisor/api"
 
@@ -10,7 +9,7 @@ import {
   type CodevisorServerServices
 } from "../server-context.js"
 import { stringField } from "../unknown-values.js"
-import { expandFsPath, fileFailure } from "./fs-paths.js"
+import { expandFsPath, fileFailure, isRootOrHomeFolder } from "./fs-paths.js"
 
 export const moveFilesystemItem = async (
   services: CodevisorServerServices,
@@ -46,8 +45,8 @@ export const deleteFilesystemItems = async (
 }
 
 const refuseProtectedPath = (path: string, home: string): void => {
-  const isProtected = path === dirname(path) || path === home
-  if (isProtected) throw new HttpFailure(400, `Refusing to delete ${path}`, "protected_path")
+  if (isRootOrHomeFolder(path, home))
+    throw new HttpFailure(400, `Refusing to delete ${path}`, "protected_path")
 }
 
 const throwEditFailure = (path: string, cause: unknown): never => {

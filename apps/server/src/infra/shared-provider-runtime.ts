@@ -24,9 +24,9 @@ import {
 import {
   grokCredentialPlan,
   grokCurlConfig,
+  grokCurlConfigPath,
   grokEnv,
   grokResources,
-  grokTokenCommand,
   grokTokenScript
 } from "./shared-provider-grok.js"
 import {
@@ -318,9 +318,9 @@ export const makeSharedProviderRuntime = (options: {
     await mkdir(join(source, "sessions"), privateDirectory)
     for (const link of resourceLinks(source, root, grokResources)) await linkResource(link)
     if (plan.broker) {
-      const curlConfig = join(root, "curl.conf")
-      await script(curlConfig, grokCurlConfig(url, plan.broker.capability))
-      await script(grokTokenCommand(root), grokTokenScript(curlConfig))
+      const token = grokTokenScript(root)
+      await script(grokCurlConfigPath(root), grokCurlConfig(url, plan.broker.capability))
+      await script(token.path, token.content)
     }
     return { ...base, env: runtimeEnv, unsetEnv }
   }

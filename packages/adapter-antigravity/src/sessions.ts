@@ -1,4 +1,4 @@
-import { join } from "node:path"
+import { isAbsolute, join } from "node:path"
 import { fileURLToPath } from "node:url"
 
 import type { AgentSessionSummary } from "@codevisor/agent-runtime"
@@ -31,7 +31,7 @@ const workspace = (value: unknown): string | undefined => {
         continue
       }
     }
-    if (candidate.startsWith("/")) return candidate
+    if (isAbsolute(candidate)) return candidate
   }
   return undefined
 }

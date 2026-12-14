@@ -1,3 +1,5 @@
+import { join } from "node:path"
+
 import type { RuntimeEvent } from "@codevisor/agent-runtime"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
@@ -13,11 +15,18 @@ import {
   startTestSession,
   streamEvent
 } from "./test-support.js"
-import { webSearchSources } from "./tool-presentation.js"
+import { activeToolTitle, finishedToolTitle, webSearchSources } from "./tool-presentation.js"
 
 describe("ClaudeProvider", () => {
   afterEach(() => {
     vi.useRealTimers()
+  })
+
+  it("titles an edit with the file's name", () => {
+    const path = join("/repo", "src", "app.ts")
+
+    expect(activeToolTitle("Edit", path)).toBe("Editing app.ts")
+    expect(finishedToolTitle("Write", path)).toBe("Wrote app.ts")
   })
 
   it("maps the Task and Agent tools to kind agent", async () => {

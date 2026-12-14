@@ -1,3 +1,5 @@
+import { join } from "node:path"
+
 import { Effect } from "effect"
 import { describe, expect, it } from "vitest"
 
@@ -5,6 +7,16 @@ import { makeDatabase } from "./index.js"
 import { run, tempDatabase } from "./test-support.js"
 
 describe("@codevisor/db", () => {
+  it("names a project after its folder", async () => {
+    const db = await run(makeDatabase({ filename: tempDatabase(), serverId: "local" }))
+    try {
+      const project = await run(db.createProject({ folderPath: join("/tmp", "widgets") }))
+      expect(project.name).toBe("widgets")
+    } finally {
+      await run(db.close)
+    }
+  })
+
   it("persists and clears a project's worktree base branch", async () => {
     const db = await run(makeDatabase({ filename: tempDatabase(), serverId: "local" }))
     try {

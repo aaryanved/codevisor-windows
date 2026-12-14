@@ -92,6 +92,14 @@ describe("parseSkillSource", () => {
     })
   })
 
+  it.runIf(process.platform === "win32")("passes through Windows paths", () => {
+    expect(parseSkillSource("C:\\skills\\mine#main")).toEqual({
+      kind: "git",
+      ref: "main",
+      url: "C:\\skills\\mine"
+    })
+  })
+
   it("passes through git and non-GitHub URLs", () => {
     expect(parseSkillSource("git@github.com:o/r.git")).toEqual({
       kind: "git",

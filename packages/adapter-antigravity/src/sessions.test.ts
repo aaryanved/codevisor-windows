@@ -1,3 +1,5 @@
+import { tmpdir } from "node:os"
+
 import { describe, expect, it } from "vitest"
 
 import { agySessionSummaries, summariesPath } from "./sessions.js"
@@ -51,6 +53,14 @@ describe("agy conversation index", () => {
       { sessionId: "c-3", cwd: "/Users/me/plain", updatedAt: "2026-10-13T12:00:00.000Z" },
       { sessionId: "c-4", cwd: "/Users/me/repo", updatedAt: "2025-10-09T08:53:20.000Z" }
     ])
+  })
+
+  it("reads a workspace written as one of this machine's paths", () => {
+    const row = { conversation_id: "c", last_modified_time: 1 }
+
+    const [summary] = agySessionSummaries([{ ...row, workspace_uris: JSON.stringify([tmpdir()]) }])
+
+    expect(summary?.cwd).toBe(tmpdir())
   })
 
   it("leaves out subagent conversations and rows it can't place", () => {

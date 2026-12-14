@@ -1,3 +1,5 @@
+import { basename } from "node:path"
+
 import { diffStatsFromUnified, lineCount, textsFromUnifiedDiff } from "@codevisor/agent-runtime"
 import type { DiffStat } from "@codevisor/api"
 
@@ -56,9 +58,10 @@ export const fileChangeTitle = (changes: unknown, done: boolean): string => {
     const paths = changes.flatMap((change) =>
       isRecord(change) && typeof change.path === "string" ? [change.path] : []
     )
-    const first = paths[0]?.split("/").at(-1)
+    const [first] = paths
     if (first !== undefined) {
-      return paths.length > 1 ? `${verb} ${first} +${paths.length - 1} more` : `${verb} ${first}`
+      const name = basename(first)
+      return paths.length > 1 ? `${verb} ${name} +${paths.length - 1} more` : `${verb} ${name}`
     }
   }
   return done ? "Edited files" : "Editing files"

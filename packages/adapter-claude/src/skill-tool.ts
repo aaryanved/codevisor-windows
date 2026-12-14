@@ -1,3 +1,5 @@
+import { basename } from "node:path"
+
 import type { CodevisorSkillRead } from "@codevisor/api"
 
 import { isRecord } from "./internal.js"
@@ -61,7 +63,7 @@ export const attachSkillText = (
     .join("")
   if (!text.startsWith(SKILL_TEXT_PREFIX)) return false
   const [header = "", ...body] = text.split("\n")
-  const folder = header.slice(SKILL_TEXT_PREFIX.length).trim().split("/").findLast(Boolean) ?? ""
+  const folder = basename(header.slice(SKILL_TEXT_PREFIX.length).trim())
   const matched = awaitingCall(session, folder)
   if (matched === undefined) return true
   const [toolUseId, call] = matched

@@ -86,7 +86,7 @@ const byRecentActivity = (
 const sessionPlace = (session: AgentSessionSummary, roots: ScanRoots): SessionPlace | undefined => {
   if (!isAbsolute(session.cwd)) return undefined
   const sessionPath = resolve(session.cwd)
-  if (sessionPath === "/") return undefined
+  if (isRoot(sessionPath)) return undefined
   if (roots.access(sessionPath).kind !== "open") return unreadPlace(sessionPath, roots)
 
   const linked = linkedWorktree(sessionPath, roots.access)
@@ -113,7 +113,7 @@ const isRecommendationRoot = (
   temporaryRoot: string
 ): boolean => {
   return !(
-    path === "/" ||
+    isRoot(path) ||
     isPathInside(path, managedRoot) ||
     isExcludedPath(path, temporaryRoot) ||
     !isDirectory(path)
@@ -196,6 +196,8 @@ const isDirectory = (path: string): boolean => {
     return false
   }
 }
+
+const isRoot = (path: string): boolean => dirname(path) === path
 
 export const isPathInside = (path: string, root: string): boolean =>
   path === root || path.startsWith(`${root}${sep}`)

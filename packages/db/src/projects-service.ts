@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto"
+import { basename } from "node:path"
 
 import type { CreateProjectRequest, Project, ProjectLocation } from "@codevisor/api"
 import { isoTimestamp } from "@codevisor/api"
@@ -144,7 +145,7 @@ const insertProject = (
   }
   const project: Project = {
     id: projectId,
-    name: request.name ?? basename(request.folderPath),
+    name: request.name ?? folderName(request.folderPath),
     origin: request.origin ?? "codevisor",
     createdAt,
     locations: [location],
@@ -169,7 +170,7 @@ const insertReplacementProject = (
     .prepare(projectSql.insertReplacement)
     .run(
       projectId,
-      request.name ?? basename(request.folderPath),
+      request.name ?? folderName(request.folderPath),
       request.origin ?? "codevisor",
       createdAt,
       request.repoUrl ?? null,
@@ -220,7 +221,7 @@ const insertProjectLocationRow = (
     )
 }
 
-const basename = (path: string): string => path.split("/").findLast(Boolean) ?? path
+const folderName = (path: string): string => basename(path) || path
 
 const projectIdMatching = (
   sqlite: ServiceContext["sqlite"],

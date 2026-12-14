@@ -1,4 +1,4 @@
-import { relative } from "node:path"
+import { isAbsolute, relative } from "node:path"
 
 import { COMPACT_COMMAND, sessionSkills } from "@codevisor/agent-runtime"
 import type {
@@ -97,7 +97,7 @@ const skillSource = (path: string | undefined, cwd: string): SessionSkill["sourc
   if (path === undefined) return undefined
   if (path.startsWith("/builtin/")) return "builtin"
   const inside = relative(cwd, path)
-  return inside.startsWith("..") || inside.startsWith("/") ? "user" : "project"
+  return inside.startsWith("..") || isAbsolute(inside) ? "user" : "project"
 }
 
 const decodeSkills = (entries: ReadonlyArray<JsonRecord>, cwd: string): SessionSkills =>

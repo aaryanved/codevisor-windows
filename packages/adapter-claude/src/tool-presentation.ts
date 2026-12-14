@@ -1,3 +1,5 @@
+import { basename } from "node:path"
+
 import { isRecord } from "./internal.js"
 
 export const toolKind = (toolName: string): string => {
@@ -30,10 +32,8 @@ export const toolKind = (toolName: string): string => {
   }
 }
 
-const fileNameOf = (path: string): string => path.split("/").at(-1) ?? path
-
 export const activeToolTitle = (toolName: string, path: string): string | undefined => {
-  const file = fileNameOf(path)
+  const file = basename(path)
   switch (toolName) {
     case "Edit":
     case "MultiEdit":
@@ -46,7 +46,7 @@ export const activeToolTitle = (toolName: string, path: string): string | undefi
 }
 
 export const finishedToolTitle = (toolName: string, path: string): string | undefined => {
-  const file = fileNameOf(path)
+  const file = basename(path)
   switch (toolName) {
     case "Edit":
     case "MultiEdit":
@@ -97,7 +97,7 @@ const fileVerbs: Readonly<Record<string, ToolVerb>> = {
 const toolSubject = (toolName: string, input: Record<string, unknown>): ToolSubject | undefined => {
   const fileVerb = fileVerbs[toolName]
   if (fileVerb !== undefined && typeof input.file_path === "string") {
-    return { verb: fileVerb, text: fileNameOf(input.file_path) }
+    return { verb: fileVerb, text: basename(input.file_path) }
   }
   if (toolName === "Bash" && typeof input.command === "string") {
     return { verb: "run", text: input.command.split("\n")[0]?.slice(0, 80) ?? "" }

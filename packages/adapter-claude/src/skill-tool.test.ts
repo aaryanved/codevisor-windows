@@ -1,3 +1,5 @@
+import { join } from "node:path"
+
 import type { SDKMessage } from "@anthropic-ai/claude-agent-sdk"
 import type { RuntimeEvent } from "@codevisor/agent-runtime"
 import { describe, expect, it } from "vitest"
@@ -73,7 +75,7 @@ describe("Claude Code's Skill tool", () => {
       toolResult("sk-1", "Launching skill: tophat"),
       toolResult("sk-2", "Launching skill: review"),
       synthetic(
-        "Base directory for this skill: /repo/.claude/skills/review\n\n# Review\n\nRead it."
+        `Base directory for this skill: ${join("/repo", "skills", "review")}\n\n# Review\n\nRead it.`
       ),
       synthetic("Base directory for this skill: /repo/.claude/skills/tophat\n\n# Tophat\n\nRun it.")
     ])

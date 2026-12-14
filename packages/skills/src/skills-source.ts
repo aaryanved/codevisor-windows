@@ -1,3 +1,5 @@
+import { isAbsolute } from "node:path"
+
 import { SkillsError } from "./skills-store.js"
 
 export type ParsedSkillSource =
@@ -31,7 +33,7 @@ const parseNormalizedSkillSource = (
     return { kind: "git", ref, url }
   }
 
-  if (source.startsWith("/") || source.startsWith("./") || source.startsWith("../")) {
+  if (isAbsolute(source) || source.startsWith("./") || source.startsWith("../")) {
     const [url, ref] = splitRef(source)
     return { kind: "git", ref, url }
   }

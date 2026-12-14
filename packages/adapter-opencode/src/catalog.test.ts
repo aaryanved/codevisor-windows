@@ -94,6 +94,20 @@ describe("OpenCode catalog", () => {
     })
   })
 
+  it.runIf(process.platform === "win32")(
+    "counts a skill on another Windows drive as the user's",
+    async () => {
+      const skill = { id: "notes", path: "D:\\skills\\notes\\SKILL.md" }
+      const fake = makeFakeServer(catalogResponses({ "/api/skill": { data: [skill] } }))
+
+      const catalog = await loadCatalog(fake.server, "C:\\work", async () => undefined)
+
+      expect(catalog.skills.skills).toEqual([
+        { name: "notes", invocation: "/notes", source: "user" }
+      ])
+    }
+  )
+
   it("waits for plugins and a usable model before giving up", async () => {
     let plugins = 0
     const responses = catalogResponses({ "/api/skill": undefined })

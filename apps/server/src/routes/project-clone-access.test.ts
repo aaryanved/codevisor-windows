@@ -1,3 +1,5 @@
+import { pathToFileURL } from "node:url"
+
 import { describe, expect, it, onTestFinished, vi } from "vitest"
 
 import { jsonRequest } from "../test-support.js"
@@ -21,7 +23,7 @@ describe("project clone access", () => {
     const { server } = await startServer({ ...env, GIT_SSH_COMMAND: "fake-ssh" })
     quietCloneLog()
 
-    const viaFile = await checkAccess(server, `file://${origin}`)
+    const viaFile = await checkAccess(server, pathToFileURL(origin).href)
     const viaSsh = await checkAccess(server, `https://localhost${origin}`)
 
     expect(viaFile).toMatchObject({ status: 200, body: { ok: true } })

@@ -3,7 +3,7 @@ import { dirname, join, relative } from "node:path"
 
 import type { HarnessAccountContext } from "@codevisor/agent-runtime"
 import type { SavedChatResume, SessionSummary } from "@codevisor/api"
-import { isSafeRelativePath } from "@codevisor/worktrees"
+import { isSafeRelativePath, portablePath } from "@codevisor/worktrees"
 
 import { HttpFailure, type CodevisorServerServices } from "../server-context.js"
 import { writeAt } from "./bot-import-files.js"
@@ -127,6 +127,6 @@ const filesUnder = async (root: string): Promise<ReadonlyArray<string>> => {
   const entries = await readdir(root, { recursive: true, withFileTypes: true }).catch(() => [])
   return entries
     .filter((entry) => entry.isFile())
-    .map((entry) => relative(root, join(entry.parentPath, entry.name)))
+    .map((entry) => portablePath(relative(root, join(entry.parentPath, entry.name))))
     .toSorted()
 }

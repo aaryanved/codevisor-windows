@@ -19,8 +19,15 @@ export class EnvFileError extends Error {
 
 export const isEnvFileName = (name: string): boolean => envFilePattern.test(name)
 
+export const portablePath = (path: string): string => path.split(sep).join("/")
+
 export const isSafeRelativePath = (path: string): boolean =>
-  !isAbsolute(path) && normalize(path) === path && !path.split("/").includes("..")
+  !isAbsolute(path) &&
+  !namesDriveOrStream(path) &&
+  portablePath(normalize(path)) === path &&
+  !path.split("/").includes("..")
+
+const namesDriveOrStream = (path: string): boolean => sep === "\\" && path.includes(":")
 
 export type FolderSetupSource = Omit<ProjectSetupSource, "projectId">
 
@@ -32,7 +39,7 @@ export const folderSetupSource = async (
     listEnvFiles(folderPath, env),
     needsInitialCommit(folderPath, env)
   ])
-  const homeRelativePath = relative(homedir(), folderPath)
+  const homeRelativePath = portablePath(relative(homedir(), folderPath))
   return {
     folderPath,
     ...(isSafeRelativePath(homeRelativePath) ? { homeRelativePath } : {}),

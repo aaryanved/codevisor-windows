@@ -1,6 +1,7 @@
 import { mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs"
 import { homedir, tmpdir } from "node:os"
 import { join } from "node:path"
+import { pathToFileURL } from "node:url"
 
 import { describe, expect, it } from "vitest"
 
@@ -69,7 +70,7 @@ describe("project setup on another machine", () => {
     const origin = await makeOrigin()
     const { server, services } = await startServer()
     const baseFolder = await useBaseFolder(server)
-    const url = `file://${origin}`
+    const url = pathToFileURL(origin).href
 
     const created = await jsonRequest(server, "/v1/projects/from-git", {
       body: JSON.stringify({
@@ -127,7 +128,7 @@ describe("project setup on another machine", () => {
 
     const created = await jsonRequest(server, "/v1/projects/from-git", {
       body: JSON.stringify({
-        url: `file://${origin}`,
+        url: pathToFileURL(origin).href,
         worktreeBase: { remote: "origin", branch: "develop" },
         startsOnNewBranch: true
       }),
@@ -144,7 +145,7 @@ describe("project setup on another machine", () => {
   })
 
   it("saves a checkout's branch and unpushed work, and puts them back on another machine's clone", async () => {
-    const url = `file://${await makeOrigin()}`
+    const url = pathToFileURL(await makeOrigin()).href
     const cloned = async () => {
       const { server } = await startServer()
       const folder = join(await useBaseFolder(server), "widget")

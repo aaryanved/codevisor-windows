@@ -9,6 +9,7 @@ import {
 } from "node:fs"
 import { homedir, tmpdir } from "node:os"
 import { basename, join } from "node:path"
+import { pathToFileURL } from "node:url"
 
 import { MAX_CLONE_FOLDER_SUFFIX } from "@codevisor/worktrees"
 import { describe, expect, it, onTestFinished, vi } from "vitest"
@@ -68,7 +69,7 @@ describe("project setup sources", () => {
     )
 
     expect(source.body).toMatchObject({
-      homeRelativePath: join(basename(parent), "widget"),
+      homeRelativePath: `${basename(parent)}/widget`,
       envFiles: [{ path: ".env", size: 8 }]
     })
   })
@@ -80,7 +81,7 @@ describe("project setup destinations", () => {
     const { server, services } = await startServer()
     const baseFolder = await useBaseFolder(server)
     const mirror = tempDir(".codevisor-setup-mirror-", homedir())
-    const url = `file://${origin}`
+    const url = pathToFileURL(origin).href
     await jsonRequest(server, "/v1/projects", {
       body: JSON.stringify({ folderPath: tempDir("codevisor-setup-unrelated-") }),
       method: "POST"
@@ -96,7 +97,7 @@ describe("project setup destinations", () => {
         id: "mirrored",
         url,
         name: "Widget App",
-        homeRelativePath: join(basename(mirror), "widget")
+        homeRelativePath: `${basename(mirror)}/widget`
       }),
       method: "POST"
     })
@@ -119,7 +120,7 @@ describe("project setup destinations", () => {
     const origin = await makeOrigin()
     const { server } = await startServer()
     const baseFolder = await useBaseFolder(server)
-    const url = `file://${origin}`
+    const url = pathToFileURL(origin).href
     mkdirSync(join(baseFolder, "widget"))
     await git(["init"], join(baseFolder, "widget"))
     mkdirSync(join(baseFolder, "widget-2"))
@@ -148,7 +149,7 @@ describe("project setup destinations", () => {
     }
 
     const taken = await jsonRequest(server, "/v1/projects/from-git", {
-      body: JSON.stringify({ id: "taken", url: `file://${origin}` }),
+      body: JSON.stringify({ id: "taken", url: pathToFileURL(origin).href }),
       method: "POST"
     })
 
@@ -164,7 +165,7 @@ describe("project setup destinations", () => {
     await git(["commit", "-m", "link"], origin)
     const { server, services } = await startServer()
     const baseFolder = await useBaseFolder(server)
-    const url = `file://${origin}`
+    const url = pathToFileURL(origin).href
 
     const request = (path: string, contents: string) =>
       jsonRequest(server, "/v1/projects/from-git", {
@@ -263,7 +264,7 @@ describe("project setup transport", () => {
     onTestFinished(() => logged.mockRestore())
 
     const failed = await jsonRequest(server, "/v1/projects/from-git", {
-      body: JSON.stringify({ id: "hollow", url: `file://${origin}` }),
+      body: JSON.stringify({ id: "hollow", url: pathToFileURL(origin).href }),
       method: "POST"
     })
 

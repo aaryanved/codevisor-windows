@@ -40,6 +40,19 @@ export function parseProcessTable(output) {
   })
 }
 
+/** @returns {Promise<void>} */
+export async function joinHiddenConsole() {
+  if (process.platform !== "win32") return
+  /* v8 ignore start */
+  try {
+    const { joinWindowsConsole } = await import("./windows-console.mjs")
+    await joinWindowsConsole()
+  } catch (error) {
+    console.error(`Could not join a hidden console: ${String(error)}`)
+  }
+  /* v8 ignore stop */
+}
+
 /** @param {{includeCommand?: boolean}} [options]
  * @returns {Promise<ProcessTableEntry[]>} */
 export async function readProcessTable({ includeCommand = true } = {}) {

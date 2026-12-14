@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+import { joinHiddenConsole } from "@codevisor/processes"
+
 import { parentTransport } from "./process-transport.js"
 import { runRunnerProcess } from "./runner-process.js"
 
@@ -7,5 +9,6 @@ const dataDir = dataDirFlag === -1 ? undefined : process.argv[dataDirFlag + 1]
 if (dataDir === undefined) throw new Error("The runner needs --data-dir")
 
 process.title = "codevisor-runner"
+await joinHiddenConsole()
 await runRunnerProcess(parentTransport(), dataDir)
 process.exit(0)

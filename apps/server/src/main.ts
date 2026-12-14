@@ -49,6 +49,8 @@ if (wantsHelp) {
   const startup = makeStartupReporter(parsed)
   startup.checkpoint("loadingRuntime")
   try {
+    const { joinHiddenConsole } = await import("@codevisor/processes")
+    await joinHiddenConsole()
     const { runServe } = await import("./serve.js")
     await runServe(parsed, startup)
   } catch (cause) {

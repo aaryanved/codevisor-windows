@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs"
 import { homedir } from "node:os"
-import { basename, delimiter, join } from "node:path"
+import { basename, delimiter, join, win32 } from "node:path"
 import { fileURLToPath } from "node:url"
 
 export const BUNDLED_GHOSTTY_RESOURCES_DIRECTORY = fileURLToPath(
@@ -31,6 +31,9 @@ export const withShellIntegration = (
     GHOSTTY_RESOURCES_DIR: resources,
     GHOSTTY_SHELL_FEATURES: SHELL_FEATURES
   }
+  if (options.platform === "win32" && powerShells.has(win32.basename(shell).toLowerCase())) {
+    return { args: setupPowerShell(args, resources) ?? args, env }
+  }
   const integrated = (() => {
     switch (basename(shell)) {
       case "bash":
@@ -48,6 +51,22 @@ export const withShellIntegration = (
     }
   })()
   return { args: integrated ?? args, env }
+}
+
+const powerShells = new Set(["powershell.exe", "pwsh.exe"])
+const powerShellStartupSwitches = new Set(["-nologo", "-noprofile"])
+
+const setupPowerShell = (
+  args: ReadonlyArray<string>,
+  resources: string
+): ReadonlyArray<string> | undefined => {
+  if (!args.every((arg) => powerShellStartupSwitches.has(arg.toLowerCase()))) return undefined
+  const script = join(resources, "powershell", "codevisor.ps1")
+  if (!existsSync(script)) return undefined
+
+  const read = `[IO.File]::ReadAllText('${script.replace(/['\u2018-\u201b]/g, "$&$&")}')`
+  const load = `try { . ([scriptblock]::Create(${read})) } catch {}`
+  return [...args, "-NoExit", "-Command", load]
 }
 
 const setupBash = (

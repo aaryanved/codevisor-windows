@@ -10,5 +10,15 @@ it.each([
   ["file://host", undefined],
   ["", undefined]
 ])("reads the folder a shell reported in %j", (reported, folder) => {
-  expect(shellDirectory(reported)).toBe(folder)
+  expect(shellDirectory(reported, "linux")).toBe(folder)
+})
+
+it.each([
+  ["file:///C:/Program%20Files/a", "C:\\Program Files\\a"],
+  ["kitty-shell-cwd://host/c:/Users/me", "c:\\Users\\me"],
+  ["file:///D:/", "D:\\"],
+  ["/home/me", undefined],
+  ["file://server/share", undefined]
+])("reads the Windows folder a shell reported in %j", (reported, folder) => {
+  expect(shellDirectory(reported, "win32")).toBe(folder)
 })

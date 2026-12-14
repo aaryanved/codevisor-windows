@@ -33,3 +33,10 @@ running command as the title and emit OSC 133 prompt marks. The fish, elvish, an
 are Ghostty's MIT (`GHOSTTY-LICENSE`), and `bash-preexec.sh` is rcaloras/bash-preexec (MIT). The
 zsh and `ghostty.bash` scripts derive from Kitty's and are GPLv3, as their headers state; they are
 standalone scripts the shell sources, not linked into Codevisor.
+
+# PowerShell integration
+
+`powershell/codevisor.ps1` is Codevisor's own, since Ghostty has none for PowerShell. Terminals on
+Windows run it after the user's profile. It wraps the prompt the profile left in place and reports
+the same things Ghostty's scripts do: the running command as the title, the folder, and OSC 133
+marks with each command's exit code.

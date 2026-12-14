@@ -1,6 +1,6 @@
-import { mkdtempSync, rmSync } from "node:fs"
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { homedir, tmpdir } from "node:os"
-import { join } from "node:path"
+import { delimiter, join } from "node:path"
 
 import { describe, expect, it, onTestFinished } from "vitest"
 
@@ -74,7 +74,7 @@ describe("@codevisor/terminal Ghostty shell integration", () => {
       GHOSTTY_BASH_ENV: "/home/me/env.sh",
       GHOSTTY_BASH_INJECT: "1 --norc --noprofile",
       GHOSTTY_BASH_RCFILE: "/home/me/rc",
-      HISTFILE: "/home/me/.bash_history",
+      HISTFILE: join("/home/me", ".bash_history"),
       GHOSTTY_BASH_UNEXPORT_HISTFILE: "1"
     })
   })
@@ -102,9 +102,9 @@ describe("@codevisor/terminal Ghostty shell integration", () => {
   })
 
   it.each([
-    ["fish", undefined, `${integration}:/usr/local/share:/usr/share`],
+    ["fish", undefined, `${integration}${delimiter}/usr/local/share:/usr/share`],
     ["elvish", "", integration],
-    ["fish", "/opt/share", `${integration}:/opt/share`]
+    ["fish", "/opt/share", `${integration}${delimiter}/opt/share`]
   ])("prepends the integration to %s's XDG_DATA_DIRS", async (shell, current, expected) => {
     const { args, env } = await launch(
       `/usr/bin/${shell}`,
@@ -128,6 +128,47 @@ describe("@codevisor/terminal Ghostty shell integration", () => {
       expect(unchanged.args).toEqual(flags)
       expect(unchanged.env.GHOSTTY_SHELL_INTEGRATION_XDG_DIR).toBe(integration)
     }
+  })
+
+  it.each([
+    ["C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe", ["-NoLogo"]],
+    ["pwsh.exe", []]
+  ])("has %s load the integration after the user's profile", async (shell, args) => {
+    const { args: launched } = await launch(shell, args, {}, { platform: "win32" })
+    expect(launched?.slice(0, -1)).toEqual([...args, "-NoExit", "-Command"])
+    expect(launched?.at(-1)).toContain(join(resources, "powershell", "codevisor.ps1"))
+  })
+
+  it.each([
+    ["a command", "powershell.exe", ["-Command", "ls"]],
+    ["a script", "pwsh.exe", ["-NoLogo", "-File", "build.ps1"]],
+    ["the Command Prompt", "cmd.exe", []]
+  ])("launches %s on Windows unchanged", async (_case, shell, args) => {
+    expect((await launch(shell, args, {}, { platform: "win32" })).args).toEqual(args)
+  })
+
+  it("quotes every kind of apostrophe in the script's path", async () => {
+    const folder = mkdtempSync(join(tmpdir(), "codevisor-o'brien-o\u2019brien-"))
+    onTestFinished(() => rmSync(folder, { recursive: true }))
+    mkdirSync(join(folder, "powershell"))
+    writeFileSync(join(folder, "powershell", "codevisor.ps1"), "")
+    const { args } = await launch(
+      "pwsh.exe",
+      [],
+      {},
+      { platform: "win32", ghosttyResourcesDirectory: folder }
+    )
+    expect(args?.at(-1)).toContain("o''brien-o\u2019\u2019brien-")
+  })
+
+  it("launches PowerShell unchanged when its script is missing", async () => {
+    const { args } = await launch(
+      "pwsh.exe",
+      ["-NoLogo"],
+      {},
+      { platform: "win32", ghosttyResourcesDirectory: join(tmpdir(), "codevisor-missing") }
+    )
+    expect(args).toEqual(["-NoLogo"])
   })
 
   it("launches other shells, and shells whose scripts are missing, unchanged", async () => {

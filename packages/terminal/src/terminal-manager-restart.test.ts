@@ -2,7 +2,7 @@ import { createHash } from "node:crypto"
 import { mkdtempSync, readFileSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
-import { fileURLToPath } from "node:url"
+import { fileURLToPath, pathToFileURL } from "node:url"
 
 import { Effect } from "effect"
 import { describe, expect, it, onTestFinished } from "vitest"
@@ -210,7 +210,7 @@ describe("restarting terminals after the server restarts", () => {
   ])("brings a shell back live in the same pane, in %s, with its output", async (_, keep) => {
     const folder = temporaryDirectory()
     const pane = await openPane()
-    pane.emit(`earlier output\r\n\u001b]7;kitty-shell-cwd://host${folder}\u0007`)
+    pane.emit(`earlier output\r\n\u001b]7;${pathToFileURL(folder).href}\u0007`)
     const snapshot = pane.manager.snapshotTerminals()
     expect(snapshot.terminals[0]).toMatchObject({ launch: { cwd: "/tmp" }, cwd: folder })
     if (!keep) rmSync(folder, { recursive: true })

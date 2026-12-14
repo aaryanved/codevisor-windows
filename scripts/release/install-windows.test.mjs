@@ -29,10 +29,11 @@ const installer = fileURLToPath(new URL("../../apps/www/public/install.ps1", imp
 const archivePath = "/codevisor-server-win32-x64.tar.gz"
 
 const cli = `import { appendFileSync, existsSync, readFileSync, rmSync } from "node:fs"
-const { CODEVISOR_DATA_DIR, TEST_CALLS, TEST_RUNNING, TEST_STOP_FAILS } = process.env
+const { CODEVISOR_DATA_DIR, CODEVISOR_LOGS_DIR, TEST_RUNNING, TEST_STOP_FAILS } = process.env
 const args = process.argv.slice(2)
 const input = args[0] === "auth" ? readFileSync(0, "utf8").trim() : ""
-appendFileSync(TEST_CALLS, JSON.stringify({ args, input }) + "\\n")
+const folders = [CODEVISOR_DATA_DIR, CODEVISOR_LOGS_DIR]
+appendFileSync(import.meta.dirname + "/../../calls.jsonl", JSON.stringify({ args, input, folders }) + "\\n")
 if (args[0] === "start" && process.env.CODEVISOR_VERSION) process.exit(1)
 if (args[0] === "status") process.exit(existsSync(TEST_RUNNING) ? 0 : 1)
 if (args[0] === "stop") {
@@ -120,10 +121,15 @@ describe("install.ps1", { skip: process.platform !== "win32" }, () => {
       CODEVISOR_VERSION: "v0.1.99",
       CODEVISOR_SERVER_ARCHIVE_BASE: `${base}/good`,
       CODEVISOR_DATA_DIR: dataDir,
+      CODEVISOR_NO_SERVICE: "1",
       TEST_INSTALLER: installer,
-      TEST_CALLS: calls,
       TEST_RUNNING: running
     }
+    const recordedCalls = () =>
+      readFileSync(calls, "utf8")
+        .split("\n")
+        .filter(Boolean)
+        .map((line) => JSON.parse(line))
     const install = async (env = {}, how = ["-File", installer]) => {
       writeFileSync(calls, "")
       const child = run(
@@ -136,8 +142,7 @@ describe("install.ps1", { skip: process.platform !== "win32" }, () => {
         ({ stdout, stderr }) => ({ code: 0, output: stdout + stderr }),
         ({ code, stdout, stderr }) => ({ code, output: stdout + stderr })
       )
-      const lines = readFileSync(calls, "utf8").split("\n").filter(Boolean)
-      return { ...result, calls: lines.map((line) => JSON.parse(line)) }
+      return { ...result, calls: recordedCalls() }
     }
     const installOld = async () => {
       const result = await install()
@@ -164,6 +169,29 @@ describe("install.ps1", { skip: process.platform !== "win32" }, () => {
       )
       return stdout.trim()
     }
+    const logonTask = async (user) => {
+      const named = { env: { ...baseEnv, TEST_TASK: `Codevisor server (TEST ${user})` } }
+      const powershell = (script) => run(shell, ["-NoProfile", "-Command", script], named)
+      t.after(() => powershell("Unregister-ScheduledTask $env:TEST_TASK -Confirm:$false"))
+      const { stdout } = await powershell(
+        "$task = Get-ScheduledTask $env:TEST_TASK; $action = $task.Actions[0]; " +
+          "$me = [Security.Principal.WindowsIdentity]::GetCurrent().Name; " +
+          "@{ program = $action.Execute; arguments = $action.Arguments; folder = $action.WorkingDirectory; " +
+          "trigger = $task.Triggers[0].CimClass.CimClassName; mine = $task.Triggers[0].UserId -eq $me; " +
+          "priority = $task.Settings.Priority; battery = -not $task.Settings.DisallowStartIfOnBatteries " +
+          "} | ConvertTo-Json | ForEach-Object { [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($_)) }"
+      )
+      return JSON.parse(Buffer.from(stdout, "base64").toString("utf8"))
+    }
+    const signIn = async ({ program, arguments: line, folder }) => {
+      writeFileSync(calls, "")
+      await run(program, [line], {
+        cwd: folder,
+        env: { SystemRoot: process.env.SystemRoot, USERPROFILE: root, PATH: system },
+        windowsVerbatimArguments: true
+      })
+      return recordedCalls()
+    }
     const left = () => readdirSync(join(root, ".codevisor")).toSorted()
     return {
       root,
@@ -176,6 +204,8 @@ describe("install.ps1", { skip: process.platform !== "win32" }, () => {
       idle,
       recordServer,
       launch,
+      logonTask,
+      signIn,
       left
     }
   }
@@ -260,6 +290,45 @@ describe("install.ps1", { skip: process.platform !== "win32" }, () => {
         assert.ok(!keptOld())
       })
 
+      test("starts the server now and whenever its user signs in", async (t) => {
+        const { root, install, logonTask, signIn } = machine(t, shell)
+        const user = randomUUID()
+        const result = await install(
+          {
+            CODEVISOR_DATA_DIR: "~\\R&D 100% data",
+            CODEVISOR_LOGS_DIR: ".\\R&D 100% logs",
+            CODEVISOR_NO_SERVICE: "",
+            CODEVISOR_PORT: "48000",
+            USERDOMAIN: "TEST",
+            USERNAME: user
+          },
+          ["-Command", "Set-Location $env:USERPROFILE; & $env:TEST_INSTALLER"]
+        )
+        const task = await logonTask(user)
+        const { arguments: line, folder, trigger, mine, priority, battery } = task
+        const folders = [join(root, "R&D 100% data"), join(root, "R&D 100% logs")]
+        const start = { args: ["start", "--port", "48000"], input: "", folders }
+
+        assert.equal(result.code, 0, result.output)
+        assert.deepEqual(result.calls, [start])
+        assert.equal(basename(task.program), "conhost.exe")
+        assert.equal(line, "--headless cmd.exe /d /c .\\start-at-logon.cmd")
+        assert.equal(folder, folders[0])
+        assert.deepEqual([trigger, mine], ["MSFT_TaskLogonTrigger", true])
+        assert.deepEqual([priority, battery], [4, true])
+        assert.deepEqual(await signIn(task), [start])
+      })
+
+      test("finishes when the sign-in task can't be added", async (t) => {
+        const { install } = machine(t, shell)
+        const result = await install({ CODEVISOR_NO_SERVICE: "", USERNAME: "not/a:name" })
+
+        assert.equal(result.code, 0, result.output)
+        assert.match(result.output, /could not add a task/)
+        assert.match(result.output, /codevisor\.cmd" start/)
+        assert.deepEqual(result.calls, [])
+      })
+
       test("joins the account with an invite passed on stdin", async (t) => {
         const { install } = machine(t, shell)
         const result = await install({
@@ -268,10 +337,13 @@ describe("install.ps1", { skip: process.platform !== "win32" }, () => {
         })
 
         assert.equal(result.code, 0, result.output)
-        assert.deepEqual(result.calls, [
-          { args: ["start"], input: "" },
-          { args: ["auth", "login", "--invite", "-", "--name", "R&D %PATH%"], input: "code" }
-        ])
+        assert.deepEqual(
+          result.calls.map(({ args, input }) => [args, input]),
+          [
+            [["start"], ""],
+            [["auth", "login", "--invite", "-", "--name", "R&D %PATH%"], "code"]
+          ]
+        )
       })
 
       for (const [name, message] of [

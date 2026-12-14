@@ -126,15 +126,27 @@
     }
   }
 
-  function Write-Launcher($name) {
-    $target = "$installDir\bin\$name.cmd".Replace("%", "%%")
+  function Format-CommandPath($path) {
+    $escaped = $path.Replace("%", "%%")
     $profileDir = "$env:USERPROFILE\".Replace("%", "%%")
-    if ($target.StartsWith($profileDir, "OrdinalIgnoreCase")) {
-      $target = "%USERPROFILE%\" + $target.Substring($profileDir.Length)
-    }
+    if (-not $escaped.StartsWith($profileDir, "OrdinalIgnoreCase")) { return $escaped }
+    "%USERPROFILE%\" + $escaped.Substring($profileDir.Length)
+  }
+
+  function Write-CommandFile($path, $lines) {
     $codePage = Get-ItemPropertyValue "HKLM:\SYSTEM\CurrentControlSet\Control\Nls\CodePage" OEMCP
-    $bytes = [Text.Encoding]::GetEncoding([int]$codePage).GetBytes("@`"$target`" %*`r`n")
-    [IO.File]::WriteAllBytes("$binDir\$name.cmd", $bytes)
+    $text = -join ($lines | ForEach-Object { "@$_`r`n" })
+    $encoding = [Text.Encoding]::GetEncoding([int]$codePage)
+    $bytes = $encoding.GetBytes($text)
+    if ($encoding.GetString($bytes) -cne $text) {
+      throw "$path can't name a folder with characters outside code page $codePage"
+    }
+    [IO.File]::WriteAllBytes($path, $bytes)
+  }
+
+  function Write-Launcher($name) {
+    $target = Format-CommandPath "$installDir\bin\$name.cmd"
+    Write-CommandFile "$binDir\$name.cmd" "`"$target`" %*"
   }
 
   function Add-Commands {
@@ -143,6 +155,38 @@
       Write-Launcher $name
     }
     Write-Step "Added codevisor to $binDir"
+  }
+
+  function Register-LogonTask {
+    $script = "start-at-logon.cmd"
+    Write-CommandFile "$dataDir\$script" @(
+      if (Get-Setting "DATA_DIR") { "set `"CODEVISOR_DATA_DIR=$(Format-CommandPath $dataDir)`"" }
+      if (Get-Setting "LOGS_DIR") { "set `"CODEVISOR_LOGS_DIR=$(Format-CommandPath $logsDir)`"" }
+      "`"$(Format-CommandPath $node)`" `"$(Format-CommandPath $cli)`" $(@("start") + $portArguments)"
+    )
+    $user = [Security.Principal.WindowsIdentity]::GetCurrent().Name
+    $task = @{
+      TaskName = "Codevisor server ($env:USERDOMAIN $env:USERNAME)"
+      Description = "Starts the Codevisor server when you sign in"
+      Action = New-ScheduledTaskAction "$env:SystemRoot\System32\conhost.exe" `
+        "--headless cmd.exe /d /c .\$script" $dataDir
+      Trigger = New-ScheduledTaskTrigger -AtLogOn -User $user
+      Settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries `
+        -ExecutionTimeLimit 0 -Priority 4
+    }
+    Register-ScheduledTask @task -Force -ErrorAction Stop | Out-Null
+  }
+
+  function Enable-StartAtLogon {
+    if ((Get-Setting "NO_SERVICE") -eq "1") { return $false }
+    try {
+      Register-LogonTask
+      Write-Step "codevisor-server starts when you sign in to Windows"
+      $true
+    } catch {
+      Write-Note "note: could not add a task that starts it when you sign in ($($_.Exception.Message))"
+      $false
+    }
   }
 
   function Join-Account($invite) {
@@ -165,7 +209,7 @@
         throw
       }
     }
-    if ($wasRunning) { Start-InstalledServer }
+    if ($wasRunning -or $startsAtLogon) { Start-InstalledServer }
     $canPrompt = -not ([Console]::IsInputRedirected -or [Console]::IsOutputRedirected)
     if ($canPrompt -and (Get-Setting "NO_SETUP") -ne "1") {
       Write-Step "Finishing setup"
@@ -187,6 +231,8 @@
   $binDir = Get-Folder "BIN_DIR" "$env:USERPROFILE\.local\bin"
   $dataDir = Get-Folder "DATA_DIR" "$env:USERPROFILE\.codevisor\data"
   $logsDir = Get-Folder "LOGS_DIR" "$env:USERPROFILE\.codevisor\logs"
+  if (Get-Setting "DATA_DIR") { $env:CODEVISOR_DATA_DIR = $dataDir }
+  if (Get-Setting "LOGS_DIR") { $env:CODEVISOR_LOGS_DIR = $logsDir }
   $port = Get-Setting "PORT"
   $portArguments = @(if ($port) { "--port", $port })
   $node = "$installDir\bin\node.exe"
@@ -224,6 +270,7 @@
     Write-Note "note: $binDir is not on your PATH"
   }
   Write-Step "codevisor-server $version installed"
-  Write-Note "It does not start automatically on Windows. After a reboot, run: $command start"
+  $startsAtLogon = Enable-StartAtLogon
+  if (-not $startsAtLogon) { Write-Note "Start it with: $command start" }
   Complete-Setup
 }

@@ -1,6 +1,6 @@
 # Next
 
-Updated: 2026-12-14
+Updated: 2026-12-14. Work is paused; start with [PICKUP.md](PICKUP.md).
 
 ## Where we are
 
@@ -13,7 +13,7 @@ No chat has run yet (B6).
 
 ## In the middle of
 
-- Pushing the branches in UPSTREAM_PRS.md through WSL.
+- Nothing. Work stopped at a clean point.
 
 ## Next three steps
 

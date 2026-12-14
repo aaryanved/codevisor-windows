@@ -609,3 +609,9 @@ Looking at why the remaining tests fail turned up three more product bugs:
 - The first push of `windows/share-account-folders` failed although all 2,783
   server tests passed: vitest reported an error of its own while closing a
   worker, with builds running on the same machine. Pushed again on a quiet one.
+
+## 2026-12-14: Paused
+
+Work stopped at the owner's request. PICKUP.md says what exists, what is
+verified and where to start again. All 37 branches build and typecheck when
+merged together (67 of 67 tasks); the whole test suite has not been run on them.

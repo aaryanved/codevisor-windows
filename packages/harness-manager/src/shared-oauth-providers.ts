@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto"
 import { readFile, realpath } from "node:fs/promises"
+import { homedir } from "node:os"
 import { join, resolve } from "node:path"
 
 import { antigravityAuthPath, parseAntigravityAuth } from "./antigravity-credentials.js"
@@ -108,8 +109,8 @@ export const readNativeOAuth = async (options: {
   if (document === undefined) return undefined
   if (harnessId === "codex") return parseCodexOAuth(document, ownership)
   let settings = await jsonFile(join(directory, ".claude.json"))
-  if (settings === undefined && options.isDefault && options.env.HOME) {
-    settings = await jsonFile(join(options.env.HOME, ".claude.json"))
+  if (settings === undefined && options.isDefault) {
+    settings = await jsonFile(join(options.env.HOME || homedir(), ".claude.json"))
   }
   return parseClaudeOAuth(document, settings, ownership)
 }

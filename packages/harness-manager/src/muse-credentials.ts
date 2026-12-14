@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto"
 import { chmod, mkdir, rename, rm, writeFile } from "node:fs/promises"
+import { homedir } from "node:os"
 import { dirname, join } from "node:path"
 
 import { linkShared, sharedNames } from "@codevisor/agent-runtime"
@@ -79,11 +80,10 @@ export const linkMuseConfigHome = async (
   profile: string,
   env: NodeJS.ProcessEnv
 ): Promise<void> => {
-  const user = env.HOME?.trim()
-  const own = env.XDG_CONFIG_HOME?.trim() || (user ? join(user, ".config") : undefined)
+  const user = env.HOME?.trim() || homedir()
+  const own = env.XDG_CONFIG_HOME?.trim() || join(user, ".config")
   const home = museConfigHome(profile)
   await mkdir(join(home, "muse"), { recursive: true, mode: 0o700 })
-  if (own === undefined) return
   await linkEntries(own, home, (name) => name !== "muse")
   await linkEntries(
     join(own, "muse"),

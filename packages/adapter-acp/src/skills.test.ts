@@ -22,6 +22,7 @@ const writeSkill = async (dir: string, folder: string, content = "# Skill\n") =>
 
 afterEach(async () => {
   vi.useRealTimers()
+  vi.unstubAllEnvs()
   await Promise.all(roots.splice(0).map((root) => rm(root, { force: true, recursive: true })))
 })
 
@@ -69,12 +70,18 @@ describe("ACP skills", () => {
     await writeSkill(join(home, ".agents", "skills"), "release")
     await mkdir(join(home, ".claude", "skills", "not-a-skill"), { recursive: true })
 
-    expect(Object.fromEntries(await discoverSkillFolders(workspace, home))).toEqual({
-      "folder-name": "project",
-      lint: "project",
-      notes: "user",
-      release: "project"
-    })
+    vi.stubEnv(process.platform === "win32" ? "USERPROFILE" : "HOME", home)
+    for (const found of [
+      await discoverSkillFolders(workspace, home),
+      await discoverSkillFolders(workspace)
+    ]) {
+      expect(Object.fromEntries(found)).toEqual({
+        "folder-name": "project",
+        lint: "project",
+        notes: "user",
+        release: "project"
+      })
+    }
   })
 
   it("waits briefly for the first command list during session setup", async () => {

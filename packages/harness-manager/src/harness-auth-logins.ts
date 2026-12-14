@@ -1,6 +1,7 @@
 import { spawn } from "node:child_process"
 import { randomUUID } from "node:crypto"
 import { chmod, mkdir, rm, writeFile } from "node:fs/promises"
+import { homedir } from "node:os"
 import { join } from "node:path"
 
 import { spawnCodexClient } from "@codevisor/adapter-codex"
@@ -59,7 +60,7 @@ export const makeHarnessLoginOperations = (
     const command = await executable("codex")
     const client = await spawnCodexClient({
       command,
-      cwd: profilePath(account) ?? (await environment()).HOME ?? process.cwd(),
+      cwd: profilePath(account) ?? (await environment()).HOME ?? homedir(),
       env: await accountEnv(account)
     })
     await client.request("initialize", {
@@ -149,7 +150,7 @@ export const makeHarnessLoginOperations = (
     const env = await accountEnv(account)
     const client = spawnClaudeAuth({
       claudePath: await executable("claude-code"),
-      cwd: profilePath(account) ?? env.HOME ?? process.cwd(),
+      cwd: profilePath(account) ?? env.HOME ?? homedir(),
       env
     })
     try {
@@ -259,7 +260,7 @@ export const makeHarnessLoginOperations = (
         ["login", "--with-api-key"],
         apiKey,
         await accountEnv(account),
-        profilePath(account) ?? (await environment()).HOME ?? process.cwd()
+        profilePath(account) ?? (await environment()).HOME ?? homedir()
       )
     } else if (
       account.harnessId === "claude-code" ||

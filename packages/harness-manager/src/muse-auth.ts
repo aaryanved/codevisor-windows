@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto"
+import { homedir } from "node:os"
 
 import {
   cancelMuseLogin,
@@ -47,7 +48,7 @@ export const makeMuseAuth = (
     const client = await connector({
       command: await core.executable(MUSE_HARNESS_ID),
       args: ["--no-session-log"],
-      cwd: core.profilePath(account) ?? env.HOME ?? process.cwd(),
+      cwd: core.profilePath(account) ?? env.HOME ?? homedir(),
       env
     })
     try {

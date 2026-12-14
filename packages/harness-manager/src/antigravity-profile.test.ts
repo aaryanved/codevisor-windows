@@ -2,13 +2,14 @@ import { chmod, lstat, mkdir, mkdtemp, readFile, rm, stat, writeFile } from "nod
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
-import { afterEach, describe, expect, it } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { antigravityGeminiDir, prepareAntigravityProfile } from "./antigravity-profile.js"
 
 const roots: Array<string> = []
 
 afterEach(async () => {
+  vi.unstubAllEnvs()
   await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true })))
 })
 
@@ -110,6 +111,17 @@ describe("managed Antigravity profiles", () => {
     expect(JSON.parse(await readFile(settings, "utf8"))).toEqual({ modelProvider: "gemini" })
   })
 
+  it("finds the user's settings when HOME isn't set, as on Windows", async () => {
+    const { home, profile } = await fixture('{"theme":"dark"}')
+    vi.stubEnv(process.platform === "win32" ? "USERPROFILE" : "HOME", home)
+    await prepareAntigravityProfile(profile, {}, "k")
+    const settings = join(antigravityGeminiDir(profile), "antigravity-cli", "settings.json")
+    expect(JSON.parse(await readFile(settings, "utf8"))).toEqual({
+      theme: "dark",
+      modelProvider: "gemini"
+    })
+  })
+
   it("still starts when a link can't be made", async () => {
     const { home, profile } = await fixture("{}")
     const gemini = antigravityGeminiDir(profile)
@@ -137,7 +149,7 @@ describe("managed Antigravity profiles", () => {
     expect(
       await exists(join(antigravityGeminiDir(profile), "antigravity-cli", "settings.json"))
     ).toBe(false)
-    await prepareAntigravityProfile(join(bare, "p"), {}, "k")
+    await prepareAntigravityProfile(join(bare, "p"), { HOME: bare }, "k")
     expect(
       JSON.parse(
         await readFile(

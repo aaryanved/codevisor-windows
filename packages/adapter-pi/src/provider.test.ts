@@ -1,5 +1,5 @@
 import { mkdtemp, rm } from "node:fs/promises"
-import { tmpdir } from "node:os"
+import { homedir, tmpdir } from "node:os"
 import { join } from "node:path"
 
 import { describe, expect, it, onTestFinished } from "vitest"
@@ -436,7 +436,11 @@ describe("Pi provider", () => {
         })
       )
     ).toEqual({ state: "authenticated", methods: [], canLogout: false })
-    expect(spawned[0]).toMatchObject({ args: ["--no-session"], env: { PI_CODING_AGENT_DIR: "/p" } })
+    expect(spawned[0]).toMatchObject({
+      args: ["--no-session"],
+      cwd: homedir(),
+      env: { PI_CODING_AGENT_DIR: "/p" }
+    })
     expect(client.closed).toBe(true)
     client.replies.get_available_models = { models: [] }
     expect(await run(provider.probeAuth!(definition))).toMatchObject({

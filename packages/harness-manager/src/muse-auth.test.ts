@@ -1,3 +1,5 @@
+import { homedir } from "node:os"
+
 import type { MuseClient, MuseSpawnRequest } from "@codevisor/adapter-muse"
 import type { HarnessAccountRecord } from "@codevisor/db"
 import { Effect } from "effect"
@@ -213,7 +215,7 @@ describe("Muse Code sign-in", () => {
     await expect(lapsed).resolves.toMatchObject({ success: false })
   })
 
-  it("starts each host in the account's profile, else its home, else here", async () => {
+  it("starts each host in the account's profile, else its home, else the user's", async () => {
     const profiled = setup({
       profile: "/profiles/a",
       home: "/home/me",
@@ -224,7 +226,7 @@ describe("Muse Code sign-in", () => {
     expect(flow).toMatchObject({ verificationUrl: "https://dev.meta.ai", userCode: "" })
     const bare = setup()
     await bare.auth.logout(account())
-    expect(bare.spawned[0]!.cwd).toBe(process.cwd())
+    expect(bare.spawned[0]!.cwd).toBe(homedir())
   })
 
   it("cancels a pending flow, including one replaced by a new attempt", async () => {

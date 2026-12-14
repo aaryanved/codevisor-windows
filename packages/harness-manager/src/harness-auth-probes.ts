@@ -1,3 +1,5 @@
+import { homedir } from "node:os"
+
 import { spawnCodexClient } from "@codevisor/adapter-codex"
 import type { HarnessAuthInspection } from "@codevisor/agent-runtime"
 import type { HarnessAccount } from "@codevisor/api"
@@ -88,7 +90,7 @@ export const makeHarnessAuthProbes = (core: HarnessAuthCore, grok: GrokAuth) => 
     const command = await executable("codex")
     const client = await spawnCodexClient({
       command,
-      cwd: profilePath(account) ?? (await environment()).HOME ?? process.cwd(),
+      cwd: profilePath(account) ?? (await environment()).HOME ?? homedir(),
       env: await accountEnv(account)
     })
     try {

@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs"
+import { homedir } from "node:os"
 import { join } from "node:path"
 
 import type { AcpLaunchContext } from "@codevisor/adapter-acp"
@@ -37,14 +38,12 @@ const jsonObject = (content: string | undefined): Record<string, unknown> => {
 }
 
 const homeConfigDisabledSkills = (
-  home: string | undefined,
+  home: string,
   readFile: (path: string) => string | undefined
-): ReadonlyArray<string> => {
-  if (home === undefined) return []
-  return ["managed_config.toml", "config.toml"].flatMap((file) =>
+): ReadonlyArray<string> =>
+  ["managed_config.toml", "config.toml"].flatMap((file) =>
     disabledSkills(tomlFile(join(home, file), readFile))
   )
-}
 
 const readGrokConfigFile = (path: string): string | undefined => {
   try {
@@ -60,7 +59,7 @@ export const withGrokSkillsDisabled = (
   readFile: (path: string) => string | undefined = readGrokConfigFile
 ): NodeJS.ProcessEnv => {
   if (launch.toolGateway === undefined) return env
-  const home = env.GROK_HOME ?? (env.HOME === undefined ? undefined : join(env.HOME, ".grok"))
+  const home = env.GROK_HOME ?? join(env.HOME ?? homedir(), ".grok")
   const overlay = jsonObject(env.GROK_CONFIG)
   const disabled = new Set([
     ...homeConfigDisabledSkills(home, readFile),

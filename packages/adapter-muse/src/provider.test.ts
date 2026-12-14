@@ -1,5 +1,5 @@
 import { mkdtemp, rm, symlink } from "node:fs/promises"
-import { tmpdir } from "node:os"
+import { homedir, tmpdir } from "node:os"
 import { join } from "node:path"
 
 import { describe, expect, it, onTestFinished, vi } from "vitest"
@@ -326,7 +326,7 @@ describe("Muse sign-in", () => {
     delete (environment.env as Record<string, string | undefined>).HOME
     try {
       await run(homeless.provider.probeAuth!(definition))
-      expect(homeless.spawned[0]!.cwd).toBe(process.cwd())
+      expect(homeless.spawned[0]!.cwd).toBe(homedir())
     } finally {
       environment.env.HOME = original
     }

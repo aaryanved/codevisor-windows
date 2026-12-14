@@ -1,4 +1,5 @@
 import { realpath } from "node:fs/promises"
+import { homedir } from "node:os"
 
 import {
   adapterPromise,
@@ -129,7 +130,7 @@ export const makeMuseProvider = (
     const client = await connector({
       command: command(definition),
       args: ["--no-session-log"],
-      cwd: environment.env.HOME ?? process.cwd(),
+      cwd: environment.env.HOME ?? homedir(),
       env: { ...withoutEnv(environment.env, account?.unsetEnv), ...account?.env }
     })
     let timer: ReturnType<typeof setTimeout> | undefined

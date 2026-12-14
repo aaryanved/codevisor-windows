@@ -1,4 +1,5 @@
 import { lstat, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises"
+import { homedir } from "node:os"
 import { join } from "node:path"
 
 import { AGY_GEMINI_DIR_ENV } from "@codevisor/adapter-antigravity"
@@ -46,23 +47,19 @@ export const prepareAntigravityProfile = async (
   const root = antigravityGeminiDir(profile)
   const cli = join(root, "antigravity-cli")
   await mkdir(cli, { recursive: true, mode: 0o700 })
-  const user = env.HOME?.trim()
-  const own = user ? join(user, ".gemini") : undefined
-  if (own !== undefined) {
-    await linkEntries(join(own, "config"), join(root, "config"), (name) => name !== "projects")
-    await linkEntries(own, root, (name) => /^(AGENTS|GEMINI)\.md$/.test(name))
-  }
+  const user = env.HOME?.trim() || homedir()
+  const own = join(user, ".gemini")
+  await linkEntries(join(own, "config"), join(root, "config"), (name) => name !== "projects")
+  await linkEntries(own, root, (name) => /^(AGENTS|GEMINI)\.md$/.test(name))
   const settings = join(cli, "settings.json")
-  const userSettings = own === undefined ? undefined : join(own, "antigravity-cli", "settings.json")
+  const userSettings = join(own, "antigravity-cli", "settings.json")
   if (apiKey !== undefined) {
-    let userDocument: Record<string, unknown> = {}
-    if (userSettings !== undefined) userDocument = await settingsDocument(userSettings)
-    const document = { ...userDocument, modelProvider: "gemini" }
+    const document = { ...(await settingsDocument(userSettings)), modelProvider: "gemini" }
     const temporary = `${settings}.${process.pid}.tmp`
     await writeFile(temporary, `${JSON.stringify(document, null, 2)}\n`, { mode: 0o600 })
     await rm(settings, { force: true })
     await rename(temporary, settings)
-  } else if (own !== undefined && userSettings !== undefined) {
+  } else {
     const current = await lstat(settings).catch(() => undefined)
     if (
       current?.isFile() === true &&

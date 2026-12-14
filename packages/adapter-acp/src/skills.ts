@@ -1,5 +1,6 @@
 import { readdir, readFile } from "node:fs/promises"
-import { dirname, join, resolve } from "node:path"
+import { homedir } from "node:os"
+import { dirname, join, relative, resolve } from "node:path"
 
 import { COMPACT_COMMAND, sessionSkills } from "@codevisor/agent-runtime"
 import type { SessionSkill, SessionSkillSource, SessionSkills } from "@codevisor/api"
@@ -73,19 +74,18 @@ const skillNamesIn = async (dir: string): Promise<ReadonlyArray<string>> => {
 
 export const discoverSkillFolders = async (
   cwd: string,
-  home: string | undefined
+  home = homedir()
 ): Promise<ReadonlyMap<string, SessionSkillSource>> => {
   const projectDirs: Array<string> = []
-  const homeDir = home === undefined ? undefined : resolve(home)
+  const homeDir = resolve(home)
   let dir = resolve(cwd)
-  while (dir !== homeDir) {
-    projectDirs.push(...PROJECT_SKILL_DIRS.map((relative) => join(dir, relative)))
+  while (relative(homeDir, dir) !== "") {
+    projectDirs.push(...PROJECT_SKILL_DIRS.map((folder) => join(dir, folder)))
     const parent = dirname(dir)
     if (parent === dir) break
     dir = parent
   }
-  const userDirs =
-    homeDir === undefined ? [] : USER_SKILL_DIRS.map((relative) => join(homeDir, relative))
+  const userDirs = USER_SKILL_DIRS.map((folder) => join(homeDir, folder))
   const [project, user] = await Promise.all([
     Promise.all(projectDirs.map(skillNamesIn)),
     Promise.all(userDirs.map(skillNamesIn))

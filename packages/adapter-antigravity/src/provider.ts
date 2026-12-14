@@ -1,4 +1,4 @@
-import { tmpdir } from "node:os"
+import { homedir, tmpdir } from "node:os"
 import { join } from "node:path"
 
 import {
@@ -95,7 +95,7 @@ export const makeAntigravityProvider = (
     account: HarnessAccountContext | undefined,
     env: NodeJS.ProcessEnv = environment.env
   ) => agyAccountLaunch({ ...withoutEnv(env, account?.unsetEnv), ...account?.env })
-  const home = () => environment.env.HOME ?? process.cwd()
+  const home = () => environment.env.HOME ?? homedir()
 
   const run = (
     definition: HarnessDefinition,

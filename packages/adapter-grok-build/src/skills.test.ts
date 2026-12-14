@@ -1,3 +1,6 @@
+import { homedir } from "node:os"
+import { join } from "node:path"
+
 import { describe, expect, it } from "vitest"
 
 import { withGrokSkillsDisabled } from "./skills.js"
@@ -17,8 +20,8 @@ describe("Grok skills", () => {
 
   it("keeps the skills the user's configs already disable", () => {
     const files: Record<string, string> = {
-      "/grok/config.toml": '[skills]\ndisabled = ["noisy"]\npaths = ["~/x"]\n',
-      "/grok/managed_config.toml": '[skills]\ndisabled = ["blocked", "computer-use"]\n'
+      [join("/grok", "config.toml")]: '[skills]\ndisabled = ["noisy"]\npaths = ["~/x"]\n',
+      [join("/grok", "managed_config.toml")]: '[skills]\ndisabled = ["blocked", "computer-use"]\n'
     }
     const env = withGrokSkillsDisabled(
       {
@@ -45,6 +48,14 @@ describe("Grok skills", () => {
         ignore: ["/i"]
       }
     })
+  })
+
+  it("reads the configs in the user's home when HOME isn't set, as on Windows", () => {
+    const config = join(homedir(), ".grok", "config.toml")
+    const env = withGrokSkillsDisabled({}, { toolGateway }, (path) =>
+      path === config ? '[skills]\ndisabled = ["noisy"]\n' : undefined
+    )
+    expect(overlay(env)).toEqual({ skills: { disabled: ["noisy", ...superseded] } })
   })
 
   it("ignores configs Grok couldn't read either", () => {

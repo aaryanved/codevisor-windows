@@ -210,10 +210,24 @@ describe("shared OAuth provider adapters", () => {
         directory: missingDirectory,
         harnessId: "claude-code",
         platform: "darwin",
-        env: {},
+        env: { HOME: missingDirectory },
         exec: claudeKeychain
       })
     ).toBeUndefined()
+    onTestFinished(() => {
+      vi.unstubAllEnvs()
+    })
+    vi.stubEnv(process.platform === "win32" ? "USERPROFILE" : "HOME", directory)
+    expect(
+      await readNativeOAuth({
+        ...options,
+        directory: missingDirectory,
+        harnessId: "claude-code",
+        platform: "darwin",
+        env: {},
+        exec: claudeKeychain
+      })
+    ).toMatchObject({ subject: "user" })
     await writeFile(join(directory, "auth.json"), "broken")
     await expect(readNativeOAuth({ ...options, harnessId: "codex" })).rejects.toThrow(
       "Saved sign-in could not be read"

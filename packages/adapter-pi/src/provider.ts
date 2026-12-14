@@ -1,3 +1,5 @@
+import { homedir } from "node:os"
+
 import {
   adapterPromise,
   adapterSession,
@@ -146,7 +148,7 @@ export const makePiProvider = (
         const client = await connector({
           command,
           args: ["--no-session"],
-          cwd: environment.env.HOME ?? process.cwd(),
+          cwd: environment.env.HOME ?? homedir(),
           env: { ...withoutEnv(environment.env, account?.unsetEnv), ...account?.env }
         })
         try {

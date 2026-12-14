@@ -2,7 +2,7 @@ import { chmod, lstat, mkdir, mkdtemp, readFile, rm, stat, writeFile } from "nod
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
-import { describe, expect, it, onTestFinished } from "vitest"
+import { describe, expect, it, onTestFinished, vi } from "vitest"
 
 import {
   linkMuseConfigHome,
@@ -150,8 +150,12 @@ describe("Muse credentials", () => {
     expect(await sameFile(join(home, "second", "config", "git"), join(elsewhere, "git"))).toBe(true)
     await linkMuseConfigHome(join(home, "third"), { XDG_CONFIG_HOME: join(home, "missing") })
     expect((await stat(join(home, "third", "config", "muse"))).isDirectory()).toBe(true)
+    onTestFinished(() => {
+      vi.unstubAllEnvs()
+    })
+    vi.stubEnv(process.platform === "win32" ? "USERPROFILE" : "HOME", home)
     await linkMuseConfigHome(join(home, "fourth"), {})
-    expect((await stat(join(home, "fourth", "config", "muse"))).isDirectory()).toBe(true)
+    expect(await sameFile(join(home, "fourth", "config", "gh"), join(own, "gh"))).toBe(true)
     const locked = join(home, "locked")
     await mkdir(join(locked, "config", "muse"), { recursive: true })
     await chmod(join(locked, "config"), 0o500)

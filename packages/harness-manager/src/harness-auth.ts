@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto"
 import { mkdir, readFile, rm } from "node:fs/promises"
+import { homedir } from "node:os"
 import { join } from "node:path"
 
 import {
@@ -78,7 +79,7 @@ export const makeHarnessAuthManager = (config: HarnessAuthManagerConfig): Harnes
     const env = await accountEnv(account)
     return {
       command: locateOpenCode(env) ?? (await executable("opencode")),
-      cwd: profilePath(account) ?? env.HOME ?? process.cwd(),
+      cwd: profilePath(account) ?? env.HOME ?? homedir(),
       env,
       authPath: openCodeAuthPath(env)
     }

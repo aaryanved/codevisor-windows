@@ -592,3 +592,20 @@ Looking at why the remaining tests fail turned up three more product bugs:
   Windows also refused 168 of 2,400 renames over a file that a hard link had
   just put in place, and none of 2,400 over a plainly written file. Saving
   files elsewhere in the app is not affected: 23,000 such saves all worked.
+
+## 2026-12-14: Grok, renames and uploads
+
+- `windows/grok-sign-in`: read in Grok's source that it runs the token command
+  with `cmd /C`. The batch file works from folders with spaces, accents,
+  brackets, apostrophes and Japanese names. With `HTTP_PROXY` set, curl sent
+  the request and its key to the proxy; it no longer does. Not tried with a real
+  Grok (B6).
+- `windows/rename-conflicts`: renaming could silently replace another file.
+  Windows file ids don't fit in a JavaScript number, and files made one after
+  another can round to the same one. In a folder of 3,000 new files, the app's
+  own rename overwrote all 98 that clashed.
+- `windows/upload-conflicts`: uploading over a folder says something is in the
+  way.
+- The first push of `windows/share-account-folders` failed although all 2,783
+  server tests passed: vitest reported an error of its own while closing a
+  worker, with builds running on the same machine. Pushed again on a quiet one.

@@ -183,6 +183,11 @@ lefthook runner tests that assume `sh` semantics (3).
   its old junction, so the account sees neither.
 - If Muse or Antigravity ever keeps a database as a loose file in the folders
   accounts share, copying it could separate it from its `-wal` file.
+- OpenCode's Claude provider doesn't start for a linked account. Its launcher
+  is a shell script, and the SDK starts the launcher directly, so on Windows it
+  has to be an `.exe`, or a `.js` that needs `node` or `bun` on PATH.
+- Grok can't renew a shared sign-in when the path to the app's data contains
+  `&`, `^` or `%NAME%`, because it passes the script's path to cmd unquoted.
 - Junctions can't point to a network drive, so an account can't share folders
   from a home folder kept on one.
 - Two Antigravity tests have macOS paths written in.

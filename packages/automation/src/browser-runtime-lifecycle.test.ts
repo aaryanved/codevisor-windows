@@ -29,9 +29,16 @@ function fixture(owned = true) {
   return { active, connection, processHandle, kill, requested: requested.promise, exit }
 }
 
-afterEach(() => vi.useRealTimers())
+const platform = Object.getOwnPropertyDescriptor(process, "platform")!
+const runOn = (value: NodeJS.Platform) => Object.defineProperty(process, "platform", { value })
+
+afterEach(() => {
+  vi.useRealTimers()
+  Object.defineProperty(process, "platform", platform)
+})
 
 it("waits for confirmed process exit even after the termination grace periods expire", async () => {
+  runOn("linux")
   vi.useFakeTimers()
   const { active, connection, processHandle, kill, requested, exit } = fixture()
   const closing = closeBrowserRuntime(active)
@@ -52,6 +59,20 @@ it("waits for confirmed process exit even after the termination grace periods ex
   expect(connection.close).toHaveBeenCalledOnce()
   expect(processHandle.listenerCount("exit")).toBe(0)
   expect(vi.getTimerCount()).toBe(0)
+})
+
+it("gives a browser on Windows, where SIGTERM can't be handled, the whole grace period", async () => {
+  runOn("win32")
+  vi.useFakeTimers()
+  const { active, kill, requested, exit } = fixture()
+  const closing = closeBrowserRuntime(active)
+  await requested
+  await vi.advanceTimersByTimeAsync(1_999)
+  expect(kill).not.toHaveBeenCalled()
+  await vi.advanceTimersByTimeAsync(1)
+  expect(kill).toHaveBeenCalledExactlyOnceWith("SIGKILL")
+  exit("SIGKILL")
+  await closing
 })
 
 it("observes an exit that arrives before Browser.close replies and cancels escalation", async () => {

@@ -49,7 +49,8 @@ export const closeBrowserRuntime = async (active: BrowserRuntime): Promise<void>
 const browserProcessExit = (child: ChildProcess): Promise<void> => {
   if (child.exitCode !== null || child.signalCode !== null) return Promise.resolve()
   return new Promise<void>((resolve) => {
-    const terminate = setTimeout(() => child.kill("SIGTERM"), 500)
+    const terminate =
+      process.platform === "win32" ? undefined : setTimeout(() => child.kill("SIGTERM"), 500)
     const kill = setTimeout(() => child.kill("SIGKILL"), 2_000)
     child.once("exit", () => {
       clearTimeout(terminate)

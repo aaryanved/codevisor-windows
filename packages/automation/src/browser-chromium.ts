@@ -21,7 +21,18 @@ const systemChromeCandidates = (taskHome: string | undefined): Array<string> => 
       "/usr/bin/chromium",
       "/snap/bin/chromium"
     ]
+  if (process.platform === "win32") return windowsBrowserCandidates(process.env)
   return []
+}
+
+export const windowsBrowserCandidates = (env: NodeJS.ProcessEnv): Array<string> => {
+  const folders = [env.ProgramFiles, env["ProgramFiles(x86)"], env.LOCALAPPDATA].filter(
+    (folder) => folder !== undefined
+  )
+  return [
+    join("Google", "Chrome", "Application", "chrome.exe"),
+    join("Microsoft", "Edge", "Application", "msedge.exe")
+  ].flatMap((browser) => folders.map((folder) => join(folder, browser)))
 }
 
 const downloadedChromiumCandidates = (root: string): Array<string> => {
@@ -47,6 +58,8 @@ const downloadedChromiumCandidates = (root: string): Array<string> => {
     ]
   if (process.platform === "linux")
     return [join(root, "chrome-linux64", "chrome"), join(root, "chrome-linux", "chrome")]
+  if (process.platform === "win32")
+    return [join(root, "chrome-win64", "chrome.exe"), join(root, "chrome-win", "chrome.exe")]
   return []
 }
 
@@ -87,7 +100,8 @@ export const runBrowserInstaller = async (browsersDir: string): Promise<void> =>
   await new Promise<void>((resolve, reject) => {
     const child = spawn(process.execPath, [cli, "install", "chromium", "--no-shell"], {
       env: { ...process.env, PLAYWRIGHT_BROWSERS_PATH: browsersDir },
-      stdio: ["ignore", "inherit", "inherit"]
+      stdio: ["ignore", "inherit", "inherit"],
+      windowsHide: true
     })
     child.once("error", reject)
     child.once("exit", (code) => {
@@ -229,12 +243,12 @@ const startManagedBrowser = async (
     if (processHandle.exitCode !== null) {
       throw new Error(`Chromium exited during startup with ${processHandle.exitCode}`)
     }
-    const endpoint = devToolsEndpoint(profileDir)
-    if (endpoint !== undefined) {
-      try {
+    try {
+      const endpoint = devToolsEndpoint(profileDir)
+      if (endpoint !== undefined) {
         return { connection: await CdpConnection.connect(endpoint), processHandle }
-      } catch {}
-    }
+      }
+    } catch {}
     await delay(100)
   }
   processHandle.kill("SIGTERM")

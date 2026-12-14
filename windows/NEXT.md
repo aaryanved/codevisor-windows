@@ -5,7 +5,7 @@ Updated: 2026-12-14
 ## Where we are
 
 M0.1 and M0.2 are done and on fork `main`. Windows CI runs on the fork. Phase
-1 is under way: twenty-four branches, all on upstream `858d0056b`. The server boots
+1 is under way: thirty-four branches, on upstream `858d0056b` or later, and fork `main` follows `acc397c9e`. The server boots
 on Windows, serves terminals, finds Claude Code and npm-installed Codex, and
 stops cleanly. It can be packaged, installed with a script, start when its
 user signs in and update itself.
@@ -17,11 +17,12 @@ No chat has run yet (B6).
 
 ## Next three steps
 
-1. Make server tests retry when they delete their temporary folder, then fix
-   the CLI and other tests that expect `/` in paths.
-2. Run the whole suite again with all branches merged. The last run, with
+1. Run the whole suite again with all branches merged. The last run, with
    twenty-two, had 665 failing cases (PROGRESS.md).
-3. File modes on the data folder, and the credential store.
+2. Sort what is left into product bugs, tests to fix, and tests that can't
+   run on Windows.
+3. Upload errors over a folder, moving between drives, and an upstream-ready
+   Windows CI job.
 
 ## How to work on this machine
 

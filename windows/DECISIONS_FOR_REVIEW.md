@@ -63,3 +63,52 @@ On Windows the app installs through npm and uv only. For agents with no such
 package (Cursor, Antigravity, Muse Code), the install hint shows the vendor's
 own command for the person to run. Installing those from the app would need a
 signed installer or package from the vendor, such as winget.
+
+## D9. Server features that need no Windows version
+
+Checked so they don't come up again:
+
+- **Private files.** The data folder is in the user's profile, which Windows
+  already limits to the user, Administrators and SYSTEM (checked with
+  `icacls`). A data folder moved elsewhere gets that folder's permissions.
+- **Credential Manager.** The server uses a keychain only on macOS. Linux keeps
+  credentials in files, and Windows does the same.
+- **Named pipes.** The Unix sockets that remain belong to macOS-only and
+  Linux-only features.
+- **Keeping the machine awake.** macOS only; Linux doesn't have it either.
+- **Line endings.** A synced workspace follows the user's own Git settings, as
+  any clone does.
+
+## D10. Codevisor's own PowerShell script
+
+Ghostty has no shell integration for PowerShell, so terminals use a short
+script of ours. It is loaded as text through `-Command`, because the default
+execution policy blocks script files, and it does not change that policy. It
+runs after the user's profile, so prompts from oh-my-posh and similar are
+kept. cmd.exe has no equivalent and stays without folder and command tracking.
+
+## D11. Junctions and copies instead of symlinks
+
+Extra accounts share folders and files with the user's own setup. Symlinks do
+that on macOS and Linux, but on Windows they need Developer Mode. Folders use
+junctions, as the app already did for Claude, so they stay shared live.
+
+Files (instructions, model lists, settings) are copied. A hidden note beside
+each copy holds a hash of what was copied. When the account next starts:
+
+- a copy it hasn't changed follows the user's file, including when the user
+  deletes it;
+- a copy it has changed is its own from then on and is never overwritten.
+
+Two things differ from macOS and Linux. A change to one of these files reaches
+the account at its next start, not at once. A change the agent makes stays with
+that account, where a symlink would have written it to the user's file.
+Antigravity's `settings.json` is the exception: it is replaced at each start
+when the user has one, as the app already does with a regular file there.
+
+Hard links came first and were dropped. A program that replaces a file breaks
+its hard link, and after that a review found several ways to lose an edit or
+keep old settings without anyone noticing.
+
+Deleting an account's folder with Node removes the junction and never what it
+points to (checked with `rm` and `rmSync`).

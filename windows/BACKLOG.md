@@ -173,18 +173,27 @@ lefthook runner tests that assume `sh` semantics (3).
 - `~\` isn't read as the home folder, only `~/` is.
 - The clone tests build `file://` addresses by hand from a Windows path, which
   aren't valid. They need `pathToFileURL`. Nothing is wrong in the product.
-- `.env` files in subfolders aren't offered when a project is copied to another
-  machine, because `apps/web/.env` is compared with `apps\web\.env`.
-- The GitHub and GitLab CLIs aren't found (`PATH` is split on `:` and `.exe`
-  isn't tried) and can't be installed (no Windows archive, and it links with a
-  symlink).
-- Synced copies of a workspace get CRLF line endings when Git for Windows is
-  set to convert them, which is its default.
 - `/v1/fs/file` opens `\\host\share\…` when a client asks for it, which a
   person may want. A Windows client must not load such a link from a reply
   without a click.
-- Server tests delete their temporary folder without retrying, so some fail
-  with EPERM after passing.
+- `~/` in fallback paths for agents, OpenCode's own folder and the uninstall
+  paths still read only `HOME` (`executable-locator.ts`, `binary.ts` in
+  `adapter-opencode`, `harness-lifecycle-uninstall.ts`).
+- An account's folder that the user replaces with a file of the same name keeps
+  its old junction, so the account sees neither.
+- If Muse or Antigravity ever keeps a database as a loose file in the folders
+  accounts share, copying it could separate it from its `-wal` file.
+- Junctions can't point to a network drive, so an account can't share folders
+  from a home folder kept on one.
+- Two Antigravity tests have macOS paths written in.
+- `.\skills` isn't read as a relative skill source, only `./skills` is.
+- An app-installed `gh` or `glab` works in the app but isn't on agents' PATH.
+  macOS and Linux link it into `~/.local/bin`; Windows has no such folder.
+- The browser extension isn't offered on Windows. It needs registry entries
+  and a Chrome to test with. Managed browsing works.
+- GitLab's sign-in code isn't shown on any platform: `parseDeviceCode` expects
+  a dash and GitLab's codes have none. An upstream bug, left out of the Windows
+  branches.
 
 ## Order of work
 

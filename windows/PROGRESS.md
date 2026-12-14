@@ -556,3 +556,39 @@ tested.
 
 The suite has not been run again with these two branches merged, only the
 tests of the code they change.
+
+## 2026-12-14: Names, copies, Git tools, browsing and PowerShell
+
+Each was tried for real on this machine as well as in tests.
+
+- `windows/path-names`: names and roots are read from Windows paths.
+- `windows/portable-paths`: `.env` files in subfolders and chat folders are
+  copied from Windows to other machines.
+- `windows/git-host-clis`: installed gh 2.107.0 in 2.1 s and glab 1.139.0 in
+  3.9 s; 25 of 25 repeat installs worked. `gh` shows its sign-in code and
+  cancels cleanly. No account was signed in.
+- `windows/managed-browser`: Edge starts, loads a page and closes with exit
+  code 0, leaving nothing running. It reports a normal user agent. Chrome isn't
+  installed here, so only its location is tested.
+- `windows/gpu-load`: reads load and memory from an RTX 3050 Ti.
+- `windows/powershell-integration`: a terminal's title is the running command
+  and clears when it ends, and the folder is saved for restarts. `cmd /c exit 7`
+  reports 7 and a failed cmdlet reports 1. Tested on Windows PowerShell 5.1
+  only (B7).
+
+Looking at why the remaining tests fail turned up three more product bugs:
+
+- `windows/renew-sign-ins`: renewing a shared sign-in always failed with
+  `EPERM: operation not permitted, fsync`. Agents, MCP servers and plugins
+  would have stopped working when their first token ran out.
+- `windows/share-account-folders`: Pi, OpenCode and Grok chats that use a
+  shared sign-in failed to start without Developer Mode.
+- `windows/home-folder`: a dozen places read `HOME`, which Windows doesn't
+  set, and skipped the user's settings. The review found that the first
+  version could have deleted an Antigravity account's settings, so it is now
+  stacked on the branch above.
+- `windows/share-account-folders` was rewritten after its reviews. Hard links
+  could lose an edit or keep old settings, so files are now copied (D11).
+  Windows also refused 168 of 2,400 renames over a file that a hard link had
+  just put in place, and none of 2,400 over a plainly written file. Saving
+  files elsewhere in the app is not affected: 23,000 such saves all worked.
